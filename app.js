@@ -1,0 +1,237 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut,
+  setPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig, PESSOAS } from "./firebase-config.js";
+
+const VERSAO_APP = "1.0";
+const $ = (id) => document.getElementById(id);
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+const db = getFirestore(fb);
+
+/* ---------- Tema (escuro por padrão) ---------- */
+function aplicarTema(t) {
+  const tema = ["escuro", "claro", "auto"].includes(t) ? t : "escuro";
+  document.documentElement.dataset.tema = tema;
+  const claro = tema === "claro" || (tema === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
+  document.querySelector('meta[name="theme-color"]').content = "#FDC913";
+  document.querySelectorAll("#seg-tema button").forEach((b) =>
+    b.setAttribute("aria-checked", String(b.dataset.tema === tema)));
+  return claro;
+}
+const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro"; } catch { return "escuro"; } };
+aplicarTema(temaSalvo());
+
+/* ---------- Telas ---------- */
+const TELAS = ["carregando", "login", "recusado", "trava", "app"];
+function mostrar(nome) { TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0); }
+let toastTimer;
+function aviso(txt) {
+  const el = $("aviso-topo"); el.textContent = txt; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 2600);
+}
+
+/* ---------- Digital (WebAuthn, só como trava local) ---------- */
+const CHAVE_CRED = "credDigital";
+const b64 = {
+  para: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  de: (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))
+};
+const digitalAtiva = () => { try { return !!localStorage.getItem(CHAVE_CRED); } catch { return false; } };
+const digitalSuportada = async () =>
+  !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false)));
+
+async function cadastrarDigital(user) {
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "App de Casal" },
+      user: { id: new TextEncoder().encode(user.uid).slice(0, 64), name: user.email, displayName: user.displayName || user.email },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+      timeout: 60000
+    }
+  });
+  localStorage.setItem(CHAVE_CRED, b64.para(cred.rawId));
+}
+
+async function pedirDigital() {
+  const id = localStorage.getItem(CHAVE_CRED);
+  if (!id) return true;
+  await navigator.credentials.get({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: "public-key", id: b64.de(id), transports: ["internal"] }],
+      userVerification: "required",
+      timeout: 60000
+    }
+  });
+  return true;
+}
+
+let usuario = null;
+let recusado = false; // e-mail recusado: mantém a tela de aviso
+let liberado = false; // já passou pela trava nesta abertura
+
+async function tentarDestravar() {
+  const erro = $("trava-erro"); erro.hidden = true;
+  try {
+    await pedirDigital();
+    liberado = true;
+    entrarNoApp();
+  } catch (e) {
+    erro.textContent = "Não deu certo. Toque em “Tentar de novo” ou use o PIN do celular.";
+    erro.hidden = false;
+  }
+}
+$("b-digital").addEventListener("click", tentarDestravar);
+// O celular já oferece o PIN/padrão na própria janela da digital; este botão abre essa janela.
+$("b-pin").addEventListener("click", tentarDestravar);
+
+/* ---------- Login ---------- */
+const emailPermitido = (u) => !!u && u.emailVerified === true && Object.hasOwn(PESSOAS, (u.email || "").toLowerCase());
+
+$("b-entrar").addEventListener("click", async () => {
+  const erro = $("login-erro"); erro.hidden = true;
+  const btn = $("b-entrar"); btn.disabled = true;
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    const prov = new GoogleAuthProvider();
+    prov.setCustomParameters({ prompt: "select_account" });
+    await signInWithPopup(auth, prov);
+  } catch (e) {
+    if (e.code !== "auth/popup-closed-by-user" && e.code !== "auth/cancelled-popup-request") {
+      erro.textContent = e.code === "auth/unauthorized-domain"
+        ? "Este endereço ainda não foi autorizado no Firebase."
+        : e.code === "auth/popup-blocked"
+          ? "O celular bloqueou a janela do Google. Libere pop-ups para este app e tente de novo."
+          : "Não consegui entrar. Tente de novo.";
+      erro.hidden = false;
+    }
+  } finally { btn.disabled = false; }
+});
+
+$("b-outra").addEventListener("click", () => { recusado = false; mostrar("login"); });
+$("b-sair").addEventListener("click", async () => {
+  liberado = false;
+  await signOut(auth);
+});
+
+onAuthStateChanged(auth, async (u) => {
+  usuario = u;
+  if (!u) { liberado = false; if (!recusado) mostrar("login"); return; }
+  if (!emailPermitido(u)) {
+    $("recusado-email").textContent = u.email || "";
+    recusado = true;
+    await signOut(auth);
+    mostrar("recusado");
+    return;
+  }
+  recusado = false;
+  if (digitalAtiva() && !liberado) { mostrar("trava"); tentarDestravar(); return; }
+  entrarNoApp();
+});
+
+/* ---------- Início ---------- */
+const SVG = {
+  series: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 10.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM10 12.2v5.6l4.8-2.8z"/><path d="M3.6 4.9l15.2-2.9.9 4.3-15.2 2.9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  notas: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 2.5h6.6L19.5 8.4V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5zM8.4 11.2a.9.9 0 0 0 0 1.8h7.2a.9.9 0 0 0 0-1.8zm0 3.6a.9.9 0 0 0 0 1.8h7.2a.9.9 0 0 0 0-1.8zm0 3.6a.9.9 0 0 0 0 1.8h4a.9.9 0 0 0 0-1.8z"/></svg>',
+  contas: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6 2.5h12a1.5 1.5 0 0 1 1.5 1.5v17.2l-2.7-1.7-2.4 1.7-2.4-1.7-2.4 1.7-2.4-1.7-2.7 1.7V4A1.5 1.5 0 0 1 6 2.5zM12 6.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM8.6 10.9a.9.9 0 0 0 0 1.8h6.8a.9.9 0 0 0 0-1.8zM12 14.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/></svg>'
+};
+const FUNCOES = [
+  { id: "receitas", nome: "Receitas", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/chef.png)"></span>' },
+  { id: "series", nome: "Séries e filmes", sub: "Em breve", icone: SVG.series },
+  { id: "moto", nome: "Passeios de moto", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/moto.png)"></span>' },
+  { id: "notas", nome: "Anotações", sub: "Em breve", icone: SVG.notas },
+  { id: "contas", nome: "Contas", sub: "Em breve", icone: SVG.contas }
+];
+const SETA = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+
+function desenharInicio() {
+  $("cartoes").innerHTML = FUNCOES.map((f, i) =>
+    `<button type="button" class="cartao ${i % 2 === 0 ? "y" : "k"}" data-f="${f.id}">
+       <span class="ib">${f.icone}</span>
+       <span class="tx"><b>${f.nome}</b><small>${f.sub}</small></span>
+       <span class="ir">${SETA}</span>
+     </button>`).join("");
+}
+$("cartoes").addEventListener("click", (e) => {
+  const c = e.target.closest(".cartao"); if (!c) return;
+  aviso("Essa função chega em breve.");
+});
+
+function saudacao(nome) {
+  const h = new Date().getHours();
+  const s = h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  return `${s}, ${nome}`;
+}
+
+/* ---------- Ajustes ---------- */
+function desenharAjustes() {
+  const eu = PESSOAS[(usuario.email || "").toLowerCase()];
+  $("conta-nome").textContent = eu.nome;
+  $("conta-email").textContent = usuario.email;
+  $("lista-pessoas").innerHTML = Object.entries(PESSOAS).map(([email, p]) =>
+    `<div class="linha"><span class="eu">${p.inicial}</span><span class="tx"><b>${p.nome}</b><small>${email}</small></span></div>`).join("");
+  $("versao").textContent = `Versão ${VERSAO_APP}`;
+  $("t-digital").checked = digitalAtiva();
+  verificarBanco();
+}
+
+async function verificarBanco() {
+  const el = $("db-status"); el.textContent = "Verificando…";
+  try {
+    await getDoc(doc(db, "sistema", "teste")); // existir ou não não importa: o que vale é as regras deixarem ler
+    el.textContent = "Conectado e liberado para você";
+  } catch (e) {
+    el.textContent = e.code === "permission-denied" ? "Bloqueado pelas regras de segurança" : "Sem conexão agora";
+  }
+}
+
+$("seg-tema").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tema]"); if (!b) return;
+  try { localStorage.setItem("tema", b.dataset.tema); } catch {}
+  aplicarTema(b.dataset.tema);
+});
+
+$("t-digital").addEventListener("change", async (e) => {
+  const chk = e.target;
+  if (chk.checked) {
+    if (!(await digitalSuportada())) {
+      chk.checked = false;
+      aviso("Este celular não tem digital ou tela bloqueada configurada.");
+      return;
+    }
+    try { await cadastrarDigital(usuario); liberado = true; aviso("Digital ativada."); }
+    catch { chk.checked = false; aviso("Não ativei a digital."); }
+  } else {
+    try { localStorage.removeItem(CHAVE_CRED); } catch {}
+    aviso("Digital desativada.");
+  }
+});
+
+/* ---------- Navegação ---------- */
+function ir(pagina) {
+  $("p-inicio").hidden = pagina !== "inicio";
+  $("p-ajustes").hidden = pagina !== "ajustes";
+  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === pagina));
+  if (pagina === "ajustes") desenharAjustes();
+  window.scrollTo(0, 0);
+}
+document.querySelector(".barra").addEventListener("click", (e) => {
+  const a = e.target.closest(".aba"); if (a) ir(a.dataset.ir);
+});
+
+function entrarNoApp() {
+  const eu = PESSOAS[(usuario.email || "").toLowerCase()];
+  $("saudacao").textContent = saudacao(eu.nome);
+  desenharInicio();
+  ir("inicio");
+  mostrar("app");
+}
+
+/* ---------- Instalação no celular (cache dos arquivos do app) ---------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

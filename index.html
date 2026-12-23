@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>App de Casal</title>
+<meta name="theme-color" content="#FDC913">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Carregando -->
+<section id="v-carregando" class="tela centro">
+  <span class="mk grande" style="--m:url(icons/chef.png)"></span>
+</section>
+
+<!-- Entrar -->
+<section id="v-login" class="tela" hidden>
+  <header class="hero alto">
+    <span class="mk logo" style="--m:url(icons/chef.png)"></span>
+    <h1>App de Casal</h1>
+    <p>Só para o Anderson e a Nicole.</p>
+  </header>
+  <main class="corpo">
+    <button id="b-entrar" class="btn amarelo grande" type="button">Entrar com o Google</button>
+    <p class="aviso">O app só pede seu nome e e-mail. Ele não acessa seu Gmail, seu Drive nem mais nada da sua conta.</p>
+    <p id="login-erro" class="erro" role="alert" hidden></p>
+  </main>
+</section>
+
+<!-- E-mail recusado -->
+<section id="v-recusado" class="tela" hidden>
+  <header class="hero alto">
+    <h1>Esse e-mail não pode entrar</h1>
+    <p id="recusado-email"></p>
+  </header>
+  <main class="corpo">
+    <p class="aviso">Este app é particular. Entre com o e-mail do Anderson ou da Nicole.</p>
+    <button id="b-outra" class="btn amarelo grande" type="button">Tentar com outra conta</button>
+  </main>
+</section>
+
+<!-- Trava (digital) -->
+<section id="v-trava" class="tela centro" hidden>
+  <div class="trava">
+    <div class="dig" aria-hidden="true">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11v3.5a6 6 0 0 1-1.2 3.6"/><path d="M8 13.5V11a4 4 0 0 1 8 0v1.5"/><path d="M5 12V11a7 7 0 0 1 14 0v2.5a9.5 9.5 0 0 1-1.6 5.3"/><path d="M12 14.5c0 2.2-.6 4.2-1.8 5.9"/><path d="M15.5 13v1.5c0 2.2-.5 4-1.3 5.5"/></svg>
+    </div>
+    <h1>Toque no sensor</h1>
+    <p>Use sua digital para abrir o app.</p>
+    <p id="trava-erro" class="erro" role="alert" hidden></p>
+    <button id="b-digital" class="btn amarelo grande" type="button">Tentar de novo</button>
+    <button id="b-pin" class="btn texto" type="button">Usar o PIN do celular</button>
+  </div>
+</section>
+
+<!-- App -->
+<section id="v-app" class="tela" hidden>
+  <div id="p-inicio" class="pagina">
+    <header class="hero">
+      <h1 id="saudacao">Olá</h1>
+      <p>O que vamos fazer hoje?</p>
+    </header>
+    <main class="corpo cartoes" id="cartoes"></main>
+  </div>
+
+  <div id="p-ajustes" class="pagina" hidden>
+    <header class="hero">
+      <h1>Ajustes</h1>
+      <p>Do jeito que você preferir.</p>
+    </header>
+    <main class="corpo">
+      <h2 class="sec">Aparência</h2>
+      <div class="caixa">
+        <div class="seg" id="seg-tema" role="radiogroup" aria-label="Tema">
+          <button type="button" role="radio" data-tema="escuro">Escuro</button>
+          <button type="button" role="radio" data-tema="claro">Claro</button>
+          <button type="button" role="radio" data-tema="auto">Do celular</button>
+        </div>
+      </div>
+
+      <h2 class="sec">Segurança</h2>
+      <div class="caixa">
+        <label class="linha" for="t-digital">
+          <span class="tx"><b>Abrir só com a digital</b><small id="digital-info">Pede a digital toda vez que o app abre.</small></span>
+          <input type="checkbox" id="t-digital" class="chave">
+        </label>
+      </div>
+      <p class="nota">A digital é uma trava neste celular. Quem protege os dados de verdade é o login Google, que só aceita os dois e-mails abaixo.</p>
+
+      <h2 class="sec">Quem pode entrar</h2>
+      <div class="caixa" id="lista-pessoas"></div>
+
+      <h2 class="sec">Conta</h2>
+      <div class="caixa">
+        <div class="linha"><span class="tx"><b id="conta-nome"></b><small id="conta-email"></small></span></div>
+        <div class="linha"><span class="tx"><b>Banco de dados</b><small id="db-status">Verificando…</small></span></div>
+      </div>
+      <button id="b-sair" class="btn contorno grande" type="button">Sair da conta</button>
+      <p class="nota" id="versao"></p>
+    </main>
+  </div>
+
+  <nav class="barra" aria-label="Menu">
+    <button type="button" class="aba on" data-ir="inicio">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></svg>
+      <span>Início</span>
+    </button>
+    <button type="button" class="aba" data-ir="ajustes">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+</section>
+
+<div id="aviso-topo" class="toast" role="status" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
