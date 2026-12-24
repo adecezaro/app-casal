@@ -1,13 +1,13 @@
 // Guarda só os arquivos do app (não os dados). Sempre tenta a internet primeiro,
 // para nunca mostrar uma versão velha quando há conexão.
-const VERSAO = "casal-v4";
+const VERSAO = "casal-v5";
 const ARQUIVOS = [
   "./", "index.html", "styles.css", "app.js", "firebase-config.js", "manifest.webmanifest",
   "notas.js", "icons/chef.png", "icons/moto.png", "icons/icon-192.png"
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO).then((c) => Promise.all(ARQUIVOS.map((a) => fetch(a, { cache: "reload" }).then((r) => r.ok && c.put(a, r))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return; // Firebase/Google passam direto
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-store" }) // ignora o cache do navegador: nunca mistura arquivos de versões diferentes
       .then((res) => {
         const copia = res.clone();
         caches.open(VERSAO).then((c) => c.put(req, copia));
