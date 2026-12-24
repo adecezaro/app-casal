@@ -9,7 +9,7 @@ import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } 
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.0";
+const VERSAO_APP = "2.1";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);

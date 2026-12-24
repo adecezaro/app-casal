@@ -294,3 +294,7 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .rb { padding: 10px 14px; display: grid; gap: 6px; }
 .rb-t { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; }
 .rb-t b { font-weight: 800; white-space: nowrap; }
+
+.rot-linha { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.rot-linha .rot { flex: 1; min-width: 0; }
+.desf { flex: none; margin: 16px 0 6px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--linha); background: transparent; color: var(--tinta); font-size: 13px; font-weight: 700; cursor: pointer; }

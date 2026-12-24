@@ -45,6 +45,24 @@ function textoSaldo(net) {
   return { titulo: brl(Math.abs(net)), sub: `${nome(deve)} deve a ${nome(recebe)}` };
 }
 
+// Recalcula o registro de um acerto depois de editar, restaurar ou apagar algo dentro dele.
+// "troca": { id, novo } — gasto que mudou (novo = dados novos, ou null se foi apagado/restaurado); "parcialFora": id de pagamento parcial que saiu.
+function dadosAcerto(acertoId, troca, parcialFora) {
+  let net = 0, qtd = 0;
+  for (const g of gastos.filter((x) => x.acertoId === acertoId)) {
+    const u = troca && troca.id === g.id ? troca.novo : g;
+    if (!u) continue;
+    qtd++; net += u.pagoPor === "A" ? (u.partes?.N || 0) : -(u.partes?.A || 0);
+  }
+  for (const p of acertos.filter((x) => x.fechadoPor === acertoId && x.id !== parcialFora)) net += p.devedor === "N" ? -p.valor : p.valor;
+  const resta = qtd + acertos.filter((x) => x.fechadoPor === acertoId && x.id !== parcialFora).length;
+  return { vazio: resta === 0, dados: { valor: Math.abs(net), devedor: net === 0 ? "" : (net > 0 ? "N" : "A"), qtd } };
+}
+function gravarAcerto(lote, acertoId, troca, parcialFora) {
+  const r = dadosAcerto(acertoId, troca, parcialFora);
+  if (r.vazio) lote.delete(doc(ctx.db, "acertos", acertoId)); else lote.update(doc(ctx.db, "acertos", acertoId), r.dados);
+}
+
 /* ---------- banco em tempo real ---------- */
 export function iniciarContas(c) {
   ctx = c; pararContas();
@@ -72,9 +90,9 @@ function linhaGasto(g, clicavel) {
     <span class="tx"><b>${esc(g.descricao)}</b><small>${esc(sub ? sub + " · " : "")}${esc(quem)} pagou</small></span>
     <span class="vl"><b>${brl(g.valor)}</b><small>${detalhe ? `${esc(nome(outro(g.pagoPor)))} deve ${brl(detalhe)}` : "sem divisão"}</small></span></button>`;
 }
-function linhaParcial(p, clicavel) {
+function linhaParcial(p, clicavel, fechado) {
   const quando = new Date(ms(p.criadoEm)).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
-  return `<button type="button" class="gr" ${clicavel ? `data-parcial="${p.id}"` : "disabled"}>
+  return `<button type="button" class="gr" ${clicavel ? (fechado ? `data-parcial-fechado="${p.id}"` : `data-parcial="${p.id}"`) : "disabled"}>
     <span class="quem ret">↓</span>
     <span class="tx"><b>${esc(nome(p.devedor))} pagou parte</b><small>${esc(quando)} · a ${esc(nome(outro(p.devedor)))}</small></span>
     <span class="vl"><b>${brl(p.valor)}</b></span></button>`;
@@ -107,7 +125,7 @@ export function desenharContas() {
       const gs = gastos.filter((g) => g.acertoId === a.id).sort(porData);
       const quando = new Date(ms(a.criadoEm)).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
       const res = a.valor ? `${nome(a.devedor)} pagou ${brl(a.valor)} a ${nome(outro(a.devedor))}` : "Sem diferença a pagar";
-      return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${acertos.filter((p) => p.fechadoPor === a.id).map((p) => linhaParcial(p, false)).join("")}${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
+      return `<div class="rot-linha"><h3 class="rot">${esc(quando)} · ${esc(res)}</h3><button type="button" class="desf" data-desfazer="${a.id}">Desfazer acerto</button></div><div class="glista">${acertos.filter((p) => p.fechadoPor === a.id).map((p) => linhaParcial(p, true, true)).join("")}${gs.map((g) => linhaGasto(g, true)).join("")}</div>`;
     }).join("") : `<p class="vazio">Ainda não houve nenhum acerto.</p>`;
   }
   $("c-fab").hidden = aba === "acertados" || aba === "resumo";
@@ -213,6 +231,7 @@ function abrirForm(id, conta) {
   $("g-cat").innerHTML = `<option value="">Sem categoria</option>` + CATEGORIAS.map((c) => `<option ${c === g?.categoria ? "selected" : ""}>${c}</option>`).join("");
   $("g-data").value = g?.data || hojeISO();
   $("g-apagar").hidden = !g; $("g-erro").hidden = true;
+  $("g-restaurar").hidden = !g?.acertoId;
   marcarForm(); ctx.mostrar("gasto");
   if (!g) setTimeout(() => $("g-desc").focus(), 50);
 }
@@ -229,12 +248,38 @@ async function salvarGasto() {
   try {
     const ref = doc(ctx.db, "gastos", edicao.id);
     if (edicao.nova) await setDoc(ref, { ...dados, criadoEm: serverTimestamp(), autor: ctx.usuario().email, acertoId: "", contaId: edicao.contaId });
-    else await updateDoc(ref, dados);
+    else {
+      const g0 = gastos.find((x) => x.id === edicao.id);
+      if (g0?.acertoId) { const lote = writeBatch(ctx.db); lote.update(ref, dados); gravarAcerto(lote, g0.acertoId, { id: g0.id, novo: { ...g0, ...dados } }); await lote.commit(); }
+      else await updateDoc(ref, dados);
+    }
     voltarDoForm();
   } catch { erro("Não consegui salvar agora. Confira a internet e tente de novo."); }
   finally { $("g-salvar").disabled = false; }
 }
 
+async function desfazerAcerto(id) {
+  const a = acertos.find((x) => x.id === id); if (!a) return;
+  const gs = gastos.filter((g) => g.acertoId === id), ps = acertos.filter((p) => p.fechadoPor === id);
+  if (!confirm(`Desfazer este acerto? ${gs.length} gasto(s) e ${ps.length} pagamento(s) voltam para “Em aberto” e o saldo é recalculado.`)) return;
+  try {
+    const lote = writeBatch(ctx.db);
+    gs.forEach((g) => lote.update(doc(ctx.db, "gastos", g.id), { acertoId: "" }));
+    ps.forEach((p) => lote.update(doc(ctx.db, "acertos", p.id), { fechadoPor: "" }));
+    lote.delete(doc(ctx.db, "acertos", id));
+    await lote.commit(); ctx.aviso("Acerto desfeito."); aba = "aberto"; desenharContas();
+  } catch { ctx.aviso("Não consegui agora. Tente de novo."); }
+}
+async function restaurarParcial(id) {
+  const p = acertos.find((x) => x.id === id); if (!p) return;
+  if (!confirm(`Voltar este pagamento de ${brl(p.valor)} para “Em aberto”? Para apagá-lo, toque nele lá.`)) return;
+  try {
+    const lote = writeBatch(ctx.db);
+    lote.update(doc(ctx.db, "acertos", p.id), { fechadoPor: "" });
+    gravarAcerto(lote, p.fechadoPor, null, p.id);
+    await lote.commit(); ctx.aviso("Pagamento restaurado.");
+  } catch { ctx.aviso("Não consegui agora. Tente de novo."); }
+}
 const voltarDoForm = () => (edicao?.contaId ? abrirConta(edicao.contaId) : ctx.voltar());
 
 /* ---------- ligações ---------- */
@@ -251,6 +296,10 @@ export function ligarTelaContas() {
     const m = e.target.closest("[data-meta]"); if (m) { abrirMeta(m.dataset.meta); return; }
     const cp = e.target.closest("[data-conta]"); if (cp) { abrirConta(cp.dataset.conta); return; }
     const mm = e.target.closest("[data-mes]"); if (mm) { mes = moverMes(mes, Number(mm.dataset.mes)); desenharContas(); return; }
+    const de = e.target.closest("[data-desfazer]");
+    if (de) { desfazerAcerto(de.dataset.desfazer); return; }
+    const pf = e.target.closest("[data-parcial-fechado]");
+    if (pf) { restaurarParcial(pf.dataset.parcialFechado); return; }
     const pa = e.target.closest("[data-parcial]");
     if (pa) { const p = acertos.find((x) => x.id === pa.dataset.parcial); if (p && confirm(`Apagar este pagamento de ${brl(p.valor)}? O saldo volta a somar esse valor.`)) deleteDoc(doc(ctx.db, "acertos", p.id)); return; }
     const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id);
@@ -260,9 +309,22 @@ export function ligarTelaContas() {
   $("g-quem").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) { quemPagou = b.dataset.q; marcarForm(); } });
   $("g-div").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (b) { divisao = b.dataset.d; marcarForm(); } });
   ["g-valor", "g-parteA"].forEach((id) => $(id).addEventListener("input", marcarForm));
+  $("g-restaurar").addEventListener("click", async () => {
+    const g0 = gastos.find((x) => x.id === edicao.id); if (!g0?.acertoId) return;
+    if (!confirm("Voltar este gasto para “Em aberto”? Ele volta a contar no saldo.")) return;
+    try {
+      const lote = writeBatch(ctx.db);
+      lote.update(doc(ctx.db, "gastos", g0.id), { acertoId: "" });
+      gravarAcerto(lote, g0.acertoId, { id: g0.id, novo: null });
+      await lote.commit(); ctx.aviso("Gasto restaurado."); voltarDoForm();
+    } catch { ctx.aviso("Não consegui agora. Tente de novo."); }
+  });
   $("g-apagar").addEventListener("click", async () => {
     if (!confirm("Apagar este gasto? Não dá para desfazer.")) return;
-    await deleteDoc(doc(ctx.db, "gastos", edicao.id)); voltarDoForm();
+    const g0 = gastos.find((x) => x.id === edicao.id);
+    if (g0?.acertoId) { const lote = writeBatch(ctx.db); lote.delete(doc(ctx.db, "gastos", g0.id)); gravarAcerto(lote, g0.acertoId, { id: g0.id, novo: null }); await lote.commit(); }
+    else await deleteDoc(doc(ctx.db, "gastos", edicao.id));
+    voltarDoForm();
   });
 }
 
