@@ -47,6 +47,15 @@ const previa = (n) => {
   const itens = (n.itens || []).map((i) => (i.feito ? "☑ " : "☐ ") + i.t).join("  ");
   return [t, itens].filter(Boolean).join("  ·  ").slice(0, 140);
 };
+const MAX_DESENHOS = 10;
+function lerDesenhos(n) {
+  try {
+    if (n?.desenhos) { const d = JSON.parse(n.desenhos); if (Array.isArray(d)) return d; }
+    const t = JSON.parse(n?.tracos || "[]");
+    return t.length ? [t] : [];
+  } catch { return []; }
+}
+const temDesenho = (n) => (n.desenhos && n.desenhos !== "[]" && n.desenhos !== "[[]]") || (!n.desenhos && n.tracos && n.tracos !== "[]");
 const IC = {
   foto: "", desenho: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
@@ -94,7 +103,7 @@ function filtradas() {
 function itemHtml(n) {
   const cor = CORES[n.cor || ""];
   const selos = [
-    (n.tracos && n.tracos !== "[]") ? IC.desenho : "", (n.itens || []).length ? IC.check : "", n.fixada ? IC.pin : ""
+    temDesenho(n) ? IC.desenho : "", (n.itens || []).length ? IC.check : "", n.fixada ? IC.pin : ""
   ].join("");
   const quem = `<span class="quem">${inicialDe(n.autor)}</span>`;
   const titulo = esc(n.titulo || "Sem título");
@@ -153,7 +162,7 @@ async function apagarPasta() {
 /* ---------- editor ---------- */
 let atual = null;     // { id, criada }
 let dirty = false, timer = null;
-let itens = [], tracos = [], cor = "", pasta = "", fixada = false, mostrarDesenho = false;
+let itens = [], desenhos = [], ativo = 0, cor = "", pasta = "", fixada = false;
 let ferramenta = "caneta", corTraco = "auto";
 
 const estado = (t) => ($("e-estado").textContent = t);
@@ -165,22 +174,20 @@ function abrirEditor(id) {
   $("e-titulo").value = n?.titulo || "";
   $("e-corpo").innerHTML = limpar(n?.corpo || "");
   itens = (n?.itens || []).map((i) => ({ ...i }));
-  try { tracos = JSON.parse(n?.tracos || "[]"); } catch { tracos = []; }
+  desenhos = lerDesenhos(n); ativo = 0;
   cor = n?.cor || ""; pasta = n?.pasta || ""; fixada = !!n?.fixada;
-  mostrarDesenho = tracos.length > 0;
   const lixo = !!n?.lixeira;
   document.querySelector("#v-nota .fer").hidden = lixo;
   $("e-lixo-aviso").hidden = !lixo;
   $("e-titulo").readOnly = lixo; $("e-corpo").contentEditable = lixo ? "false" : "true";
   estado(n ? "Salvo" : "Nova anotação");
-  desenharItens(); atualizarBarra(); ajustarDesenho();
+  desenharItens(); atualizarBarra(); renderDesenhos();
   ctx.mostrar("nota");
   if (!n) setTimeout(() => { if (!document.activeElement?.closest("#v-nota .editando")) $("e-titulo").focus(); }, 50);
 }
 
 function atualizarBarra() {
   $("e-pin").setAttribute("aria-pressed", String(fixada));
-  $("e-desenho").setAttribute("aria-pressed", String(mostrarDesenho));
   $("e-pasta").innerHTML = `<option value="">Sem pasta</option>` + pastas.map((p) => `<option value="${p.id}" ${p.id === pasta ? "selected" : ""}>${esc(p.nome)}</option>`).join("");
   $("e-cores").innerHTML = Object.entries(CORES).map(([k, v]) =>
     `<button type="button" class="bola ${k === cor ? "on" : ""}" data-cor="${k}" aria-label="${k || "sem cor"}" style="${k ? `background:${v}` : ""}">${k === "" ? "×" : ""}</button>`).join("");
@@ -193,10 +200,10 @@ function agendar() {
 async function salvar() {
   if (!atual || !dirty) return;
   clearTimeout(timer);
-  const t = JSON.stringify(tracos);
+  const t = JSON.stringify(desenhos);
   if (t.length > LIMITE_DESENHO) { estado("Desenho grande demais"); ctx.aviso("O desenho ficou grande demais para salvar. Apague alguns traços."); return; }
   const dados = {
-    titulo: $("e-titulo").value.trim(), corpo: limpar($("e-corpo").innerHTML), itens, tracos: t,
+    titulo: $("e-titulo").value.trim(), corpo: limpar($("e-corpo").innerHTML), itens, desenhos: t, tracos: "[]",
     cor, pasta, fixada, editadoEm: serverTimestamp(), editadoPor: ctx.usuario().email
   };
   const ref = doc(ctx.db, "notas", atual.id);
@@ -208,11 +215,13 @@ async function salvar() {
   } catch { dirty = true; estado("Sem conexão: vou tentar de novo"); timer = setTimeout(salvar, 4000); }
 }
 
-function vazia() { return !$("e-titulo").value.trim() && !texto($("e-corpo").innerHTML) && !itens.some((i) => i.t.trim()) && !tracos.length; }
+function vazia() { return !$("e-titulo").value.trim() && !texto($("e-corpo").innerHTML) && !itens.some((i) => i.t.trim()) && !desenhos.some((d) => d.length); }
 
 async function fecharEditor() {
   clearTimeout(timer);
   if (atual) {
+    const nv = desenhos.filter((d) => d.length);
+    if (nv.length !== desenhos.length) { desenhos = nv; if (atual.criada) dirty = true; }
     if (atual.criada && vazia()) { await deleteDoc(doc(ctx.db, "notas", atual.id)).catch(() => {}); }
     else if (dirty) await salvar();
   }
@@ -225,9 +234,9 @@ function atualizarDoRemoto() {
   if (dirty || document.activeElement?.closest("#v-nota .editando")) return;
   if (n.editadoPor === ctx.usuario().email) return;
   $("e-titulo").value = n.titulo || ""; $("e-corpo").innerHTML = limpar(n.corpo || "");
-  itens = (n.itens || []).map((i) => ({ ...i })); try { tracos = JSON.parse(n.tracos || "[]"); } catch {}
+  itens = (n.itens || []).map((i) => ({ ...i })); desenhos = lerDesenhos(n); ativo = Math.min(ativo, Math.max(0, desenhos.length - 1));
   cor = n.cor || ""; pasta = n.pasta || ""; fixada = !!n.fixada;
-  desenharItens(); atualizarBarra(); redesenhar();
+  desenharItens(); atualizarBarra(); renderDesenhos();
 }
 
 async function paraLixeira() {
@@ -246,25 +255,31 @@ function desenharItens() {
      <button type="button" class="x" aria-label="Remover item">×</button></div>`).join("");
 }
 
-/* desenho */
-const cv = () => $("e-canvas");
+/* desenhos (vários por anotação) */
 let desenhando = null;
-function ajustarDesenho() {
-  $("e-desenho-area").hidden = !mostrarDesenho;
-  if (!mostrarDesenho) return;
-  const c = cv(), w = c.parentElement.clientWidth || 340;
-  const dpr = devicePixelRatio || 1;
-  c.style.width = w + "px"; c.style.height = Math.round(w * 0.8) + "px";
-  c.width = Math.round(w * dpr); c.height = Math.round(w * 0.8 * dpr);
-  redesenhar();
+const canvases = () => [...document.querySelectorAll("#e-desenhos canvas")];
+function renderDesenhos() {
+  const area = $("e-desenho-area"), box = $("e-desenhos");
+  area.hidden = !desenhos.length;
+  if (ativo >= desenhos.length) ativo = Math.max(0, desenhos.length - 1);
+  box.innerHTML = desenhos.map((d, k) =>
+    `<div class="dcard ${k === ativo ? "ativo" : ""}" data-k="${k}"><div class="dtopo"><span>Desenho ${k + 1}</span>
+       <button type="button" class="x" aria-label="Apagar o desenho ${k + 1}">×</button></div>
+       <div class="tela-desenho"><canvas aria-label="Área de desenho ${k + 1}: desenhe com o dedo"></canvas></div></div>`).join("");
+  if (!desenhos.length) return;
+  const w = box.clientWidth - 4 || 340, dpr = devicePixelRatio || 1;
+  canvases().forEach((c) => {
+    c.style.width = "100%"; c.style.height = Math.round(w * 0.8) + "px";
+    c.width = Math.round(w * dpr); c.height = Math.round(w * 0.8 * dpr);
+  });
+  redesenharTudo();
 }
-function tinta() { return getComputedStyle(document.documentElement).getPropertyValue("--tinta").trim() || "#fff"; }
-function redesenhar() {
-  const c = cv(); if (!c || c.hidden) return;
+const tinta = () => getComputedStyle(document.documentElement).getPropertyValue("--tinta").trim() || "#fff";
+function redesenharUm(c, tr) {
   const g = c.getContext("2d"), k = c.width / 1000;
   g.clearRect(0, 0, c.width, c.height);
   g.lineCap = g.lineJoin = "round";
-  for (const s of tracos) {
+  for (const s of tr) {
     g.strokeStyle = s.c === "auto" ? tinta() : TRACO_CORES[s.c] || tinta();
     g.lineWidth = s.w * k; g.beginPath();
     const p = s.p;
@@ -274,35 +289,48 @@ function redesenhar() {
     g.stroke();
   }
 }
-function ponto(e) {
-  const r = cv().getBoundingClientRect();
+function redesenharTudo() { canvases().forEach((c, k) => desenhos[k] && redesenharUm(c, desenhos[k])); }
+function ponto(e, c) {
+  const r = c.getBoundingClientRect();
   return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.width * 1000)];
 }
-function apagarPerto(x, y) {
-  const antes = tracos.length;
-  tracos = tracos.filter((s) => { for (let i = 0; i < s.p.length; i += 2) if (Math.hypot(s.p[i] - x, s.p[i + 1] - y) < 22) return false; return true; });
-  if (tracos.length !== antes) { redesenhar(); agendar(); }
+function marcarAtivo(k) {
+  ativo = k;
+  document.querySelectorAll("#e-desenhos .dcard").forEach((d, i) => d.classList.toggle("ativo", i === k));
+}
+function apagarPerto(k, x, y) {
+  const antes = desenhos[k].length;
+  desenhos[k] = desenhos[k].filter((s) => { for (let i = 0; i < s.p.length; i += 2) if (Math.hypot(s.p[i] - x, s.p[i + 1] - y) < 22) return false; return true; });
+  if (desenhos[k].length !== antes) { redesenharTudo(); agendar(); }
 }
 function iniciarDesenho() {
-  const c = cv();
-  c.addEventListener("pointerdown", (e) => {
-    if ($("e-titulo").readOnly) return;
+  const box = $("e-desenhos");
+  const canv = (e) => e.target.closest?.("canvas");
+  box.addEventListener("pointerdown", (e) => {
+    const c = canv(e); if (!c || $("e-titulo").readOnly) return;
+    const k = canvases().indexOf(c); marcarAtivo(k);
     c.setPointerCapture(e.pointerId);
-    const [x, y] = ponto(e);
-    if (ferramenta === "borracha") { desenhando = { borracha: true }; apagarPerto(x, y); return; }
-    desenhando = { c: corTraco, w: ferramenta === "marca" ? 14 : 4, p: [x, y] };
-    tracos.push(desenhando); redesenhar();
+    const [x, y] = ponto(e, c);
+    if (ferramenta === "borracha") { desenhando = { k, c, borracha: true }; apagarPerto(k, x, y); return; }
+    const s = { c: corTraco, w: ferramenta === "marca" ? 14 : 4, p: [x, y] };
+    desenhos[k].push(s); desenhando = { k, c, s }; redesenharTudo();
   });
-  c.addEventListener("pointermove", (e) => {
+  box.addEventListener("pointermove", (e) => {
     if (!desenhando) return;
-    const [x, y] = ponto(e);
-    if (desenhando.borracha) { apagarPerto(x, y); return; }
-    const p = desenhando.p;
+    const [x, y] = ponto(e, desenhando.c);
+    if (desenhando.borracha) { apagarPerto(desenhando.k, x, y); return; }
+    const p = desenhando.s.p;
     if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 2) return;
-    p.push(x, y); redesenhar();
+    p.push(x, y); redesenharTudo();
   });
   const fim = () => { if (desenhando && !desenhando.borracha) agendar(); desenhando = null; };
-  c.addEventListener("pointerup", fim); c.addEventListener("pointercancel", fim);
+  box.addEventListener("pointerup", fim); box.addEventListener("pointercancel", fim);
+  box.addEventListener("click", (e) => {
+    const x = e.target.closest(".dtopo .x"); if (!x) return;
+    const k = +x.closest(".dcard").dataset.k;
+    if (desenhos[k].length && !confirm(`Apagar o desenho ${k + 1}?`)) return;
+    desenhos.splice(k, 1); ativo = Math.max(0, Math.min(ativo, desenhos.length - 1)); renderDesenhos(); agendar();
+  });
 }
 
 /* ---------- ligações da tela ---------- */
@@ -360,13 +388,19 @@ export function ligarTelaNotas() {
     const x = e.target.closest(".x"); if (!x) return;
     itens.splice(+x.closest(".item").dataset.k, 1); desenharItens(); agendar();
   });
-  $("e-desenho").addEventListener("click", () => { mostrarDesenho = !mostrarDesenho; atualizarBarra(); ajustarDesenho(); });
+  $("e-desenho").addEventListener("click", () => {
+    if (desenhos.length >= MAX_DESENHOS) { ctx.aviso(`O máximo é ${MAX_DESENHOS} desenhos por anotação.`); return; }
+    desenhos.push([]); ativo = desenhos.length - 1; renderDesenhos(); agendar();
+    document.querySelectorAll("#e-desenhos .dcard")[ativo]?.scrollIntoView({ block: "center", behavior: "smooth" });
+  });
   $("e-ferr").addEventListener("click", (e) => {
     const b = e.target.closest("[data-f]"); if (b) { ferramenta = b.dataset.f; document.querySelectorAll("#e-ferr [data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }
     const t = e.target.closest("[data-t]"); if (t) { corTraco = t.dataset.t; ferramenta = ferramenta === "borracha" ? "caneta" : ferramenta; document.querySelectorAll("#e-ferr [data-t]").forEach((x) => x.classList.toggle("on", x === t)); document.querySelectorAll("#e-ferr [data-f]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.f === ferramenta))); }
   });
-  $("e-desfazer").addEventListener("click", () => { tracos.pop(); redesenhar(); agendar(); });
-  $("e-limpar").addEventListener("click", () => { if (tracos.length && confirm("Apagar todo o desenho desta anotação?")) { tracos = []; redesenhar(); agendar(); } });
+  $("e-desfazer").addEventListener("click", () => { desenhos[ativo]?.pop(); redesenharTudo(); agendar(); });
+  $("e-limpar").addEventListener("click", () => {
+    if (desenhos[ativo]?.length && confirm(`Apagar tudo do desenho ${ativo + 1}?`)) { desenhos[ativo] = []; redesenharTudo(); agendar(); }
+  });
   $("e-pin").addEventListener("click", () => { fixada = !fixada; atualizarBarra(); agendar(); });
   $("e-pasta").addEventListener("change", (e) => { pasta = e.target.value; agendar(); });
   $("e-cores").addEventListener("click", (e) => { const b = e.target.closest("[data-cor]"); if (b) { cor = b.dataset.cor; atualizarBarra(); agendar(); } });
@@ -398,7 +432,7 @@ export function ligarTelaNotas() {
     if (!document.activeElement?.matches("#e-corpo, #e-titulo, .item input[type=text]")) document.documentElement.classList.remove("teclado");
   }, 100));
 vv?.addEventListener("resize", seguirTeclado); vv?.addEventListener("scroll", seguirTeclado);
-  addEventListener("resize", () => atual && mostrarDesenho && ajustarDesenho());
+  addEventListener("resize", () => atual && desenhos.length && renderDesenhos());
   document.addEventListener("visibilitychange", () => { if (document.hidden && atual && dirty) salvar(); });
 }
 
@@ -411,7 +445,7 @@ export function baixarCopia() {
       id: n.id, titulo: n.titulo || "", texto: texto(n.corpo), corpoHtml: limpar(n.corpo || ""), itens: n.itens || [],
       cor: n.cor || "", pasta: n.pasta || "", fixada: !!n.fixada, lixeira: !!n.lixeira, autor: n.autor || "",
       criadoEm: n.criadoEm?.toDate?.().toISOString?.() || null, editadoEm: n.editadoEm?.toDate?.().toISOString?.() || null,
-      tracos: (() => { try { return JSON.parse(n.tracos || "[]"); } catch { return []; } })()
+      desenhos: lerDesenhos(n)
     }))
   };
   const a = document.createElement("a");

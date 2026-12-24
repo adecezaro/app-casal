@@ -215,3 +215,11 @@ html.teclado .fer-linha:nth-of-type(2) { display: none; }
 html.teclado .fer { padding-bottom: 8px; box-shadow: 0 -4px 16px rgba(0,0,0,.25); }
 html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .fer-linha > button { touch-action: manipulation; }
+
+/* vários desenhos */
+#e-desenhos { display: flex; flex-direction: column; gap: 12px; }
+.dcard { border-radius: 20px; padding: 2px; border: 2px solid transparent; }
+.dcard.ativo { border-color: var(--amarelo); }
+.dtopo { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px 10px; font-weight: 800; font-size: 14px; color: var(--mudo); }
+.dtopo .x { border: 0; background: transparent; color: var(--mudo); font-size: 26px; width: 40px; height: 36px; cursor: pointer; }
+.fer-linha > button .mais { font-size: 14px; margin-left: -2px; align-self: flex-start; }
