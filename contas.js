@@ -104,13 +104,24 @@ export function desenharContas() {
   $("c-fab").hidden = aba === "acertados";
 }
 
-let modoAcerto = "tudo";
+let modoAcerto = "tudo", escolhidos = new Set();
+const efeito = (g) => (g.pagoPor === "A" ? (g.partes?.N || 0) : -(g.partes?.A || 0)); // + Nicole deve; − Anderson deve
+const netEscolhidos = () => abertos().filter((g) => escolhidos.has(g.id)).reduce((s, g) => s + efeito(g), 0);
+function linhaEscolha(g) {
+  const on = escolhidos.has(g.id), e = efeito(g);
+  const sub = [g.categoria, dataBR(g.data)].filter(Boolean).join(" · ");
+  const deve = e === 0 ? "sem divisão" : `${nome(e > 0 ? "N" : "A")} deve ${brl(Math.abs(e))}`;
+  return `<button type="button" class="gr esc ${on ? "sel" : ""}" role="checkbox" aria-checked="${on}" data-esc="${g.id}">
+    <span class="marca">${on ? "✓" : ""}</span>
+    <span class="tx"><b>${esc(g.descricao)}</b><small>${esc(sub ? sub + " · " : "")}${esc(nome(g.pagoPor))} pagou ${brl(g.valor)}</small></span>
+    <span class="vl"><small>${esc(deve)}</small></span></button>`;
+}
 function abrirAcerto() {
   const net = saldo(), t = textoSaldo(net);
   if (!abertos().length && !parciais().length) return;
-  modoAcerto = "tudo";
+  modoAcerto = "tudo"; escolhidos = new Set();
   $("a-situacao").textContent = net === 0 ? "Ninguém deve nada agora." : `${t.sub}: ${t.titulo}`;
-  $("a-modo").hidden = net === 0;
+  $("a-modo").hidden = false;
   $("a-valor").value = ""; $("a-erro").hidden = true;
   marcarAcerto(); ctx.mostrar("acerto");
 }
@@ -118,10 +129,16 @@ function marcarAcerto() {
   const net = saldo();
   document.querySelectorAll("#a-modo button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.m === modoAcerto)));
   $("a-parte").hidden = modoAcerto !== "parte";
-  $("a-ajuda").textContent = modoAcerto === "tudo"
+  $("a-escolher").hidden = modoAcerto !== "escolher";
+  document.querySelector('#a-modo [data-m="parte"]').hidden = net === 0;
+  if (modoAcerto === "escolher") $("a-lista").innerHTML = abertos().sort(porData).map(linhaEscolha).join("");
+  $("a-ajuda").textContent = modoAcerto === "escolher"
+    ? (escolhidos.size ? (netEscolhidos() === 0 ? `${escolhidos.size} gasto(s) marcado(s): um cobre o outro, ninguém paga nada. Eles vão para o histórico.`
+        : `${escolhidos.size} gasto(s) marcado(s): ${nome(netEscolhidos() > 0 ? "N" : "A")} paga ${brl(Math.abs(netEscolhidos()))} a ${nome(netEscolhidos() > 0 ? "A" : "N")}. Os outros continuam em aberto.`) : "Toque nos gastos que querem quitar agora.")
+    : modoAcerto === "tudo"
     ? (net === 0 ? `Vai arquivar ${abertos().length} gasto(s) no histórico.` : `${nome(net > 0 ? "N" : "A")} paga ${textoSaldo(net).titulo} a ${nome(net > 0 ? "A" : "N")} e os ${abertos().length} gasto(s) vão para o histórico.`)
     : `${nome(net > 0 ? "N" : "A")} paga só uma parte agora. Os gastos continuam em aberto e o saldo diminui.`;
-  $("a-confirmar").textContent = modoAcerto === "tudo" ? "Acertar tudo" : "Registrar pagamento";
+  $("a-confirmar").textContent = modoAcerto === "tudo" ? "Acertar tudo" : modoAcerto === "escolher" ? "Quitar os marcados" : "Registrar pagamento";
 }
 async function confirmarAcerto() {
   const erro = (t) => { const e = $("a-erro"); e.textContent = t; e.hidden = false; };
@@ -134,6 +151,14 @@ async function confirmarAcerto() {
       if (v >= Math.abs(net)) return erro(`Esse valor é o total ou mais (${brl(Math.abs(net))}). Para pagar tudo, escolha “Tudo”.`);
       await setDoc(doc(collection(ctx.db, "acertos")), { tipo: "parcial", devedor, valor: v, fechadoPor: "", criadoEm: serverTimestamp(), por: ctx.usuario().email });
       ctx.aviso("Pagamento registrado."); ctx.voltar(); return;
+    }
+    if (modoAcerto === "escolher") {
+      const sel = abertos().filter((g) => escolhidos.has(g.id));
+      if (!sel.length) return erro("Marque pelo menos um gasto.");
+      const n = netEscolhidos(), ref = doc(collection(ctx.db, "acertos")), lote = writeBatch(ctx.db);
+      lote.set(ref, { tipo: "total", criadoEm: serverTimestamp(), por: ctx.usuario().email, valor: Math.abs(n), devedor: n === 0 ? "" : (n > 0 ? "N" : "A"), qtd: sel.length, escolhidos: true });
+      sel.forEach((g) => lote.update(doc(ctx.db, "gastos", g.id), { acertoId: ref.id }));
+      await lote.commit(); ctx.aviso("Gastos quitados."); ctx.voltar(); return;
     }
     const ab = abertos(), pp = parciais();
     const ref = doc(collection(ctx.db, "acertos"));
@@ -208,6 +233,7 @@ export function ligarTelaContas() {
   $("a-voltar").addEventListener("click", () => ctx.voltar());
   $("a-modo").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { modoAcerto = b.dataset.m; marcarAcerto(); } });
   $("a-confirmar").addEventListener("click", confirmarAcerto);
+  $("a-lista").addEventListener("click", (e) => { const b = e.target.closest("[data-esc]"); if (!b) return; const id = b.dataset.esc; escolhidos.has(id) ? escolhidos.delete(id) : escolhidos.add(id); marcarAcerto(); });
   $("c-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenharContas(); } });
   $("c-lista").addEventListener("click", (e) => {
     const m = e.target.closest("[data-meta]"); if (m) { abrirMeta(m.dataset.meta); return; }

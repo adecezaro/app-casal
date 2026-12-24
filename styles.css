@@ -279,3 +279,8 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .mv > b.rendimento { color: #3DDC84; }
 .quem.rend { background: #3DDC84; color: var(--preto); }
 #m-rendimento { margin-top: -2px; }
+
+.gr.esc .marca { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--linha); display: grid; place-items: center; font-weight: 800; color: var(--grafite); }
+.gr.esc.sel { border-color: var(--amarelo); }
+.gr.esc.sel .marca { background: var(--amarelo); border-color: var(--amarelo); }
+.lista-esc { display: grid; gap: 8px; }
