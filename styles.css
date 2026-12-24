@@ -274,3 +274,8 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .campo.area { padding: 12px 16px; resize: vertical; min-height: 84px; }
 
 .acerto-sit { font-size: 22px; line-height: 28px; font-weight: 800; padding: 4px; }
+
+.seta.rendimento { background: #3DDC84; color: var(--preto); }
+.mv > b.rendimento { color: #3DDC84; }
+.quem.rend { background: #3DDC84; color: var(--preto); }
+#m-rendimento { margin-top: -2px; }

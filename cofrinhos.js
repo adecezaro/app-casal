@@ -28,9 +28,9 @@ const euLetra = () => (ctx.pessoas[(ctx.usuario().email || "").toLowerCase()] ||
 /* ---------- cálculos ---------- */
 function resumo(m) {
   const mv = movs.filter((x) => x.metaId === m.id);
-  const guardado = { A: 0, N: 0 }; let retirado = 0;
-  for (const x of mv) { if (x.tipo === "guardar") guardado[x.por] = (guardado[x.por] || 0) + x.valor; else retirado += x.valor; }
-  const total = guardado.A + guardado.N - retirado;
+  const guardado = { A: 0, N: 0 }; let retirado = 0, rendimento = 0;
+  for (const x of mv) { if (x.tipo === "guardar") guardado[x.por] = (guardado[x.por] || 0) + x.valor; else if (x.tipo === "rendimento") rendimento += x.valor; else retirado += x.valor; }
+  const total = guardado.A + guardado.N + rendimento - retirado;
   const pct = m.alvo > 0 ? Math.max(0, Math.min(100, Math.round(total / m.alvo * 100))) : 0;
   const falta = Math.max(0, m.alvo - total);
   let prazoTxt = "";
@@ -43,7 +43,7 @@ function resumo(m) {
       prazoTxt = `Até ${dataBR(m.prazo, true)}: guardar ${brl(Math.ceil(falta / meses))} por mês`;
     }
   }
-  return { mv, guardado, retirado, total, pct, falta, prazoTxt };
+  return { mv, guardado, retirado, rendimento, total, pct, falta, prazoTxt };
 }
 
 /* ---------- ouvir o banco ---------- */
@@ -88,13 +88,14 @@ function desenharMeta() {
   $("m-prazo").textContent = r.total >= m.alvo ? "Meta batida! 🎉" : [r.prazoTxt, `Faltam ${brl(r.falta)}`].filter(Boolean).join(" · ");
   $("m-obs").textContent = m.obs || ""; $("m-obs").hidden = !m.obs;
   $("m-quem").innerHTML = ["A", "N"].map((l) => `<div class="linha"><span class="quem">${l}</span><span class="tx"><b>${esc(nome(l))} guardou</b></span><b>${brl(r.guardado[l] || 0)}</b></div>`).join("")
+    + (r.rendimento ? `<div class="linha"><span class="quem rend">%</span><span class="tx"><b>Rendimentos</b></span><b>${brl(r.rendimento)}</b></div>` : "")
     + (r.retirado ? `<div class="linha"><span class="quem ret">−</span><span class="tx"><b>Retirado</b></span><b>${brl(r.retirado)}</b></div>` : "");
   $("m-concluir").textContent = m.concluida ? "Reabrir cofrinho" : "Marcar como concluído";
   const hist = r.mv.sort((a, b) => (b.data || "").localeCompare(a.data || "") || ms(b.criadoEm) - ms(a.criadoEm));
   $("m-hist").innerHTML = hist.length ? hist.map((x) => `<button type="button" class="mv" data-mv="${x.id}">
-      <span class="seta ${x.tipo}">${x.tipo === "guardar" ? "↑" : "↓"}</span>
-      <span class="tx"><b>${x.tipo === "guardar" ? "Guardou" : "Retirou"} · ${esc(nome(x.por))}</b><small>${esc(dataBR(x.data, true))}${x.motivo ? " · " + esc(x.motivo) : ""}</small></span>
-      <b class="${x.tipo}">${x.tipo === "guardar" ? "+" : "−"}${brl(x.valor)}</b></button>`).join("")
+      <span class="seta ${x.tipo}">${x.tipo === "guardar" ? "↑" : x.tipo === "rendimento" ? "%" : "↓"}</span>
+      <span class="tx"><b>${x.tipo === "rendimento" ? "Rendimento" : (x.tipo === "guardar" ? "Guardou" : "Retirou") + " · " + esc(nome(x.por))}</b><small>${esc(dataBR(x.data, true))}${x.motivo ? " · " + esc(x.motivo) : ""}</small></span>
+      <b class="${x.tipo}">${x.tipo === "retirar" ? "−" : "+"}${brl(x.valor)}</b></button>`).join("")
     : `<p class="vazio">Ainda sem movimentos. Toque em “Guardar” para o primeiro.</p>`;
 }
 
@@ -142,9 +143,12 @@ async function apagarMeta() {
 /* ---------- formulário de valor (guardar / retirar) ---------- */
 function abrirMov(tipo) {
   fMov = { tipo, por: euLetra() };
-  $("v-titulo2").textContent = tipo === "guardar" ? "Guardar dinheiro" : "Retirar dinheiro";
+  $("v-titulo2").textContent = tipo === "guardar" ? "Guardar dinheiro" : tipo === "rendimento" ? "Lançar rendimento" : "Retirar dinheiro";
+  $("v-quem-bloco").hidden = tipo === "rendimento";
+  $("v-valor-rot").textContent = tipo === "rendimento" ? "Quanto rendeu (R$)" : "Quanto (R$)";
   $("v-valor").value = ""; $("v-data").value = hojeISO(); $("v-motivo").value = "";
-  $("v-motivo-rot").textContent = tipo === "guardar" ? "Observação (opcional)" : "Motivo da retirada";
+  $("v-motivo-rot").textContent = tipo === "retirar" ? "Motivo da retirada" : "Observação (opcional)";
+  $("v-motivo").placeholder = tipo === "rendimento" ? "Ex.: Rendimento de dezembro" : "";
   $("v-erro").hidden = true; marcarMov(); ctx.mostrar("mov");
   setTimeout(() => $("v-valor").focus(), 50);
 }
@@ -164,7 +168,7 @@ async function salvarMov() {
   $("v-salvar").disabled = true;
   try {
     await setDoc(doc(collection(ctx.db, "movimentos")), {
-      metaId: aberta, tipo: fMov.tipo, por: fMov.por, valor, data: $("v-data").value || hojeISO(), motivo: motivo.slice(0, 120),
+      metaId: aberta, tipo: fMov.tipo, por: fMov.tipo === "rendimento" ? "" : fMov.por, valor, data: $("v-data").value || hojeISO(), motivo: motivo.slice(0, 120),
       criadoEm: serverTimestamp(), autor: ctx.usuario().email
     });
     desenharMeta(); ctx.mostrar("meta");
@@ -177,6 +181,7 @@ export function ligarTelasCofrinhos() {
   $("m-voltar").addEventListener("click", () => { aberta = null; ctx.voltar(); });
   $("m-guardar").addEventListener("click", () => abrirMov("guardar"));
   $("m-retirar").addEventListener("click", () => abrirMov("retirar"));
+  $("m-rendimento").addEventListener("click", () => abrirMov("rendimento"));
   $("m-editar").addEventListener("click", () => abrirFormMeta(aberta));
   $("m-concluir").addEventListener("click", async () => {
     const m = metas.find((x) => x.id === aberta);

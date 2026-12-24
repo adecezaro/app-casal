@@ -307,6 +307,7 @@
       <button type="button" class="btn amarelo grande" id="m-guardar">Guardar</button>
       <button type="button" class="btn contorno grande" id="m-retirar">Retirar</button>
     </div>
+    <button type="button" class="btn contorno grande" id="m-rendimento">Lançar rendimento</button>
     <div class="caixa" id="m-quem"></div>
     <h2 class="sec">Histórico</h2>
     <div class="glista" id="m-hist"></div>
@@ -354,11 +355,13 @@
     </div>
   </header>
   <main class="corpo">
-    <label class="rotulo" for="v-valor">Quanto (R$)</label>
+    <label class="rotulo" for="v-valor" id="v-valor-rot">Quanto (R$)</label>
     <input id="v-valor" class="campo" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    <div id="v-quem-bloco">
     <span class="rotulo">Quem</span>
     <div class="caixa"><div class="seg" id="v-quem" role="radiogroup" aria-label="Quem">
       <button type="button" role="radio" data-q="A">Anderson</button><button type="button" role="radio" data-q="N">Nicole</button></div></div>
+    </div>
     <label class="rotulo" for="v-data">Data</label>
     <input id="v-data" class="campo" type="date">
     <label class="rotulo" for="v-motivo" id="v-motivo-rot">Observação (opcional)</label>
