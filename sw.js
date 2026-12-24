@@ -1,9 +1,9 @@
 // Guarda só os arquivos do app (não os dados). Sempre tenta a internet primeiro,
 // para nunca mostrar uma versão velha quando há conexão.
-const VERSAO = "casal-v6";
+const VERSAO = "casal-v7";
 const ARQUIVOS = [
   "./", "index.html", "styles.css", "app.js", "firebase-config.js", "manifest.webmanifest",
-  "notas.js", "contas.js", "icons/chef.png", "icons/moto.png", "icons/icon-192.png"
+  "notas.js", "contas.js", "cofrinhos.js", "icons/chef.png", "icons/moto.png", "icons/icon-192.png"
 ];
 
 self.addEventListener("install", (e) => {

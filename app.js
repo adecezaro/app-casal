@@ -6,9 +6,10 @@ import {
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, PESSOAS } from "./firebase-config.js";
 import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } from "./notas.js";
+import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "1.4";
+const VERSAO_APP = "1.5";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -28,7 +29,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov"];
 function mostrar(nome) { TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0); }
 let toastTimer;
 function aviso(txt) {
@@ -124,7 +125,7 @@ $("b-sair").addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (u) => {
   usuario = u;
-  if (!u) { liberado = false; pararNotas(); pararContas(); if (!recusado) mostrar("login"); return; }
+  if (!u) { liberado = false; pararNotas(); pararContas(); pararCofrinhos(); if (!recusado) mostrar("login"); return; }
   if (!emailPermitido(u)) {
     $("recusado-email").textContent = u.email || "";
     recusado = true;
@@ -240,14 +241,19 @@ function contagemNotas(n) {
 }
 $("n-voltar").addEventListener("click", () => ir("inicio"));
 $("c-voltar").addEventListener("click", () => ir("inicio"));
-$("b-copia").addEventListener("click", () => baixarCopia(dadosContas()));
+$("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos() }));
 ligarTelaContas();
+ligarTelasCofrinhos();
 ligarTelaNotas();
 
 function entrarNoApp() {
   const eu = PESSOAS[(usuario.email || "").toLowerCase()];
   iniciarNotas({
     db, pessoas: PESSOAS, aviso, usuario: () => usuario, contagem: contagemNotas,
+    mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
+  });
+  iniciarCofrinhos({
+    db, pessoas: PESSOAS, aviso, usuario: () => usuario, redesenhar: () => desenharContas(),
     mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
   });
   iniciarContas({

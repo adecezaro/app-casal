@@ -4,6 +4,8 @@ import {
   collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, query, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+import { htmlCofrinhos, abrirMeta, abrirFormMeta } from "./cofrinhos.js";
+
 const $ = (id) => document.getElementById(id);
 const CATEGORIAS = ["Mercado", "Casa", "Comida fora", "Lazer", "Transporte", "Saúde", "Viagem", "Outros"];
 const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -71,9 +73,12 @@ export function desenharContas() {
   $("c-saldo-valor").textContent = t.titulo;
   $("c-saldo-sub").textContent = t.sub;
   $("c-acertar").disabled = ab.length === 0;
+  $("c-acertar").hidden = aba === "cofrinhos";
   document.querySelectorAll("#c-abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
   const el = $("c-lista");
-  if (aba === "aberto") {
+  if (aba === "cofrinhos") {
+    el.innerHTML = htmlCofrinhos();
+  } else if (aba === "aberto") {
     el.innerHTML = ab.length ? `<div class="glista">${ab.map((g) => linhaGasto(g, true)).join("")}</div>`
       : `<p class="vazio">Nenhum gasto em aberto. Toque no + para lançar o primeiro.</p>`;
   } else {
@@ -85,7 +90,7 @@ export function desenharContas() {
       return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
     }).join("") : `<p class="vazio">Ainda não houve nenhum acerto.</p>`;
   }
-  $("c-fab").hidden = aba !== "aberto";
+  $("c-fab").hidden = aba === "acertados";
 }
 
 async function acertar() {
@@ -159,10 +164,13 @@ async function salvarGasto() {
 
 /* ---------- ligações ---------- */
 export function ligarTelaContas() {
-  $("c-fab").addEventListener("click", () => abrirForm(null));
+  $("c-fab").addEventListener("click", () => (aba === "cofrinhos" ? abrirFormMeta(null) : abrirForm(null)));
   $("c-acertar").addEventListener("click", acertar);
   $("c-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenharContas(); } });
-  $("c-lista").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id); });
+  $("c-lista").addEventListener("click", (e) => {
+    const m = e.target.closest("[data-meta]"); if (m) { abrirMeta(m.dataset.meta); return; }
+    const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id);
+  });
   $("g-voltar").addEventListener("click", () => ctx.voltar());
   $("g-salvar").addEventListener("click", salvarGasto);
   $("g-quem").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) { quemPagou = b.dataset.q; marcarForm(); } });
