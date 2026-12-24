@@ -9,7 +9,7 @@ import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } 
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "1.8";
+const VERSAO_APP = "2.0";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -29,7 +29,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform"];
 function mostrar(nome) { TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0); }
 let toastTimer;
 function aviso(txt) {

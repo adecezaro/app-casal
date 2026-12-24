@@ -14,6 +14,10 @@ const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.ge
 const dataBR = (iso) => { const [y, m, d] = (iso || "").split("-").map(Number); if (!y) return ""; return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", ""); };
 const ms = (t) => (t && t.toMillis ? t.toMillis() : Date.now());
 
+import { iniciarPagar, pararPagar, htmlPagar, abrirConta, abrirFormConta, ligarTelasPagar, dadosPagar } from "./pagar.js";
+import { htmlResumo, mesISO, moverMes } from "./resumo.js";
+
+let mes = mesISO(new Date());
 let ctx = null, gastos = [], acertos = [], unsubG = null, unsubA = null;
 let aba = "aberto";
 let edicao = null; // { id, nova }
@@ -44,6 +48,7 @@ function textoSaldo(net) {
 /* ---------- banco em tempo real ---------- */
 export function iniciarContas(c) {
   ctx = c; pararContas();
+  iniciarPagar(c, { gastos: () => gastos, novoPagamento: (cp) => abrirForm(null, cp), editarGasto: (id) => abrirForm(id), redesenhar: () => desenharContas() });
   unsubG = onSnapshot(query(collection(ctx.db, "gastos")), (snap) => {
     gastos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     desenharContas();
@@ -54,7 +59,7 @@ export function iniciarContas(c) {
     desenharContas();
   });
 }
-export function pararContas() { unsubG?.(); unsubA?.(); unsubG = unsubA = null; gastos = []; acertos = []; }
+export function pararContas() { pararPagar(); unsubG?.(); unsubA?.(); unsubG = unsubA = null; gastos = []; acertos = []; }
 
 /* ---------- tela de contas ---------- */
 function linhaGasto(g, clicavel) {
@@ -82,11 +87,15 @@ export function desenharContas() {
   $("c-saldo-valor").textContent = t.titulo;
   $("c-saldo-sub").textContent = t.sub;
   $("c-acertar").disabled = ab.length === 0 && parciais().length === 0;
-  $("c-acertar").hidden = aba === "cofrinhos";
+  $("c-acertar").hidden = ["cofrinhos", "pagar", "resumo"].includes(aba);
   document.querySelectorAll("#c-abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
   const el = $("c-lista");
   if (aba === "cofrinhos") {
     el.innerHTML = htmlCofrinhos();
+  } else if (aba === "pagar") {
+    el.innerHTML = htmlPagar();
+  } else if (aba === "resumo") {
+    el.innerHTML = htmlResumo({ gastos, acertos, mes, nome, saldoTxt: net === 0 ? "Tudo certo" : `${t.sub} ${t.titulo}` });
   } else if (aba === "aberto") {
     const pp = parciais().sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
     el.innerHTML = (pp.length ? `<h3 class="rot">Pagamentos já feitos</h3><div class="glista">${pp.map((p) => linhaParcial(p, true)).join("")}</div><h3 class="rot">Gastos em aberto</h3>` : "")
@@ -101,7 +110,7 @@ export function desenharContas() {
       return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${acertos.filter((p) => p.fechadoPor === a.id).map((p) => linhaParcial(p, false)).join("")}${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
     }).join("") : `<p class="vazio">Ainda não houve nenhum acerto.</p>`;
   }
-  $("c-fab").hidden = aba === "acertados";
+  $("c-fab").hidden = aba === "acertados" || aba === "resumo";
 }
 
 let modoAcerto = "tudo", escolhidos = new Set();
@@ -191,11 +200,11 @@ function marcarForm() {
   $("g-resumo").textContent = Number.isFinite(v) && v > 0 && (divisao !== "outro" || Number.isFinite(centavos($("g-parteA").value)))
     ? (() => { const p = lerPartes(v); return `Anderson: ${brl(p.A)} · Nicole: ${brl(p.N)}`; })() : "";
 }
-function abrirForm(id) {
+function abrirForm(id, conta) {
   const g = id ? gastos.find((x) => x.id === id) : null;
-  edicao = { id: id || doc(collection(ctx.db, "gastos")).id, nova: !g };
-  $("g-titulo").textContent = g ? "Editar gasto" : "Novo gasto";
-  $("g-desc").value = g?.descricao || "";
+  edicao = { id: id || doc(collection(ctx.db, "gastos")).id, nova: !g, contaId: g?.contaId || conta?.id || "" };
+  $("g-titulo").textContent = edicao.contaId ? (g ? "Editar pagamento" : "Novo pagamento") : (g ? "Editar gasto" : "Novo gasto");
+  $("g-desc").value = g?.descricao || conta?.nome || "";
   $("g-valor").value = g ? (g.valor / 100).toFixed(2).replace(".", ",") : "";
   quemPagou = g?.pagoPor || euLetra();
   const p = g?.partes;
@@ -219,16 +228,19 @@ async function salvarGasto() {
   $("g-salvar").disabled = true;
   try {
     const ref = doc(ctx.db, "gastos", edicao.id);
-    if (edicao.nova) await setDoc(ref, { ...dados, criadoEm: serverTimestamp(), autor: ctx.usuario().email, acertoId: "" });
+    if (edicao.nova) await setDoc(ref, { ...dados, criadoEm: serverTimestamp(), autor: ctx.usuario().email, acertoId: "", contaId: edicao.contaId });
     else await updateDoc(ref, dados);
-    ctx.voltar();
+    voltarDoForm();
   } catch { erro("Não consegui salvar agora. Confira a internet e tente de novo."); }
   finally { $("g-salvar").disabled = false; }
 }
 
+const voltarDoForm = () => (edicao?.contaId ? abrirConta(edicao.contaId) : ctx.voltar());
+
 /* ---------- ligações ---------- */
 export function ligarTelaContas() {
-  $("c-fab").addEventListener("click", () => (aba === "cofrinhos" ? abrirFormMeta(null) : abrirForm(null)));
+  ligarTelasPagar();
+  $("c-fab").addEventListener("click", () => (aba === "cofrinhos" ? abrirFormMeta(null) : aba === "pagar" ? abrirFormConta(null) : abrirForm(null)));
   $("c-acertar").addEventListener("click", abrirAcerto);
   $("a-voltar").addEventListener("click", () => ctx.voltar());
   $("a-modo").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { modoAcerto = b.dataset.m; marcarAcerto(); } });
@@ -237,22 +249,25 @@ export function ligarTelaContas() {
   $("c-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenharContas(); } });
   $("c-lista").addEventListener("click", (e) => {
     const m = e.target.closest("[data-meta]"); if (m) { abrirMeta(m.dataset.meta); return; }
+    const cp = e.target.closest("[data-conta]"); if (cp) { abrirConta(cp.dataset.conta); return; }
+    const mm = e.target.closest("[data-mes]"); if (mm) { mes = moverMes(mes, Number(mm.dataset.mes)); desenharContas(); return; }
     const pa = e.target.closest("[data-parcial]");
     if (pa) { const p = acertos.find((x) => x.id === pa.dataset.parcial); if (p && confirm(`Apagar este pagamento de ${brl(p.valor)}? O saldo volta a somar esse valor.`)) deleteDoc(doc(ctx.db, "acertos", p.id)); return; }
     const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id);
   });
-  $("g-voltar").addEventListener("click", () => ctx.voltar());
+  $("g-voltar").addEventListener("click", voltarDoForm);
   $("g-salvar").addEventListener("click", salvarGasto);
   $("g-quem").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) { quemPagou = b.dataset.q; marcarForm(); } });
   $("g-div").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (b) { divisao = b.dataset.d; marcarForm(); } });
   ["g-valor", "g-parteA"].forEach((id) => $(id).addEventListener("input", marcarForm));
   $("g-apagar").addEventListener("click", async () => {
     if (!confirm("Apagar este gasto? Não dá para desfazer.")) return;
-    await deleteDoc(doc(ctx.db, "gastos", edicao.id)); ctx.voltar();
+    await deleteDoc(doc(ctx.db, "gastos", edicao.id)); voltarDoForm();
   });
 }
 
 export const dadosContas = () => ({
   gastos: gastos.map((g) => ({ ...g, criadoEm: g.criadoEm?.toDate?.().toISOString?.() || null, editadoEm: g.editadoEm?.toDate?.().toISOString?.() || null })),
+  ...dadosPagar(),
   acertos: acertos.map((a) => ({ ...a, criadoEm: a.criadoEm?.toDate?.().toISOString?.() || null }))
 });

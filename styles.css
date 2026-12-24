@@ -284,3 +284,13 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .gr.esc.sel { border-color: var(--amarelo); }
 .gr.esc.sel .marca { background: var(--amarelo); border-color: var(--amarelo); }
 .lista-esc { display: grid; gap: 8px; }
+
+.mesnav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+.mesnav b { font-size: 18px; }
+.mesnav button { width: 44px; height: 44px; border-radius: 999px; border: 2px solid var(--linha); background: var(--cartao); color: var(--tinta); font-size: 24px; font-weight: 800; cursor: pointer; }
+.total-mes { display: flex; flex-direction: column; gap: 2px; padding: 16px; }
+.total-mes strong { font-size: 36px; line-height: 42px; font-weight: 800; letter-spacing: -1px; }
+.total-mes small { font-size: 14px; color: var(--mudo); font-weight: 700; }
+.rb { padding: 10px 14px; display: grid; gap: 6px; }
+.rb-t { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 700; }
+.rb-t b { font-weight: 800; white-space: nowrap; }
