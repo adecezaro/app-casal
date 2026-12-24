@@ -68,6 +68,40 @@
     <main class="corpo cartoes" id="cartoes"></main>
   </div>
 
+  <div id="p-notas" class="pagina" hidden>
+    <header class="hero compacto">
+      <div class="topo">
+        <button type="button" class="volta" id="n-voltar" aria-label="Voltar">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h1>Anotações</h1>
+      </div>
+      <div class="buscarow">
+        <label class="busca"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="n-busca" type="search" placeholder="Buscar" autocomplete="off"></label>
+        <div class="vt" id="n-visao" role="group" aria-label="Como ver as anotações">
+          <button type="button" data-v="cartoes" aria-label="Ver em cartões"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
+          <button type="button" data-v="lista" aria-label="Ver em lista"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="4" rx="2"/><rect x="3" y="10" width="18" height="4" rx="2"/><rect x="3" y="16" width="18" height="4" rx="2"/></svg></button>
+        </div>
+      </div>
+    </header>
+    <main class="corpo">
+      <div class="chips" id="n-pastas"></div>
+      <div class="acoes-pasta" id="n-pasta-menu" hidden>
+        <button type="button" class="btn contorno mini" id="n-renomear">Renomear pasta</button>
+        <button type="button" class="btn contorno mini" id="n-apagar-pasta">Apagar pasta</button>
+      </div>
+      <div class="acoes-pasta" id="n-acoes-lixeira" hidden>
+        <button type="button" class="btn contorno mini" id="n-esvaziar">Esvaziar lixeira</button>
+        <small class="nota">Apagadas há mais de 30 dias saem sozinhas.</small>
+      </div>
+      <div id="n-lista"></div>
+    </main>
+    <button type="button" class="fab" id="n-fab" aria-label="Nova anotação">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
   <div id="p-ajustes" class="pagina" hidden>
     <header class="hero">
       <h1>Ajustes</h1>
@@ -100,6 +134,10 @@
         <div class="linha"><span class="tx"><b id="conta-nome"></b><small id="conta-email"></small></span></div>
         <div class="linha"><span class="tx"><b>Banco de dados</b><small id="db-status">Verificando…</small></span></div>
       </div>
+      <h2 class="sec">Cópia de segurança</h2>
+      <div class="caixa">
+        <button type="button" class="linha botao" id="b-copia"><span class="tx"><b>Baixar cópia das anotações</b><small>Um arquivo com todas as anotações, pastas e desenhos.</small></span></button>
+      </div>
       <button id="b-sair" class="btn contorno grande" type="button">Sair da conta</button>
       <p class="nota" id="versao"></p>
     </main>
@@ -115,6 +153,67 @@
       <span>Ajustes</span>
     </button>
   </nav>
+</section>
+
+<!-- Editor de anotação -->
+<section id="v-nota" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="e-voltar" aria-label="Voltar e salvar">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="estado" id="e-estado" role="status"></span>
+      <button type="button" class="ib2" id="e-pin" aria-label="Fixar no topo" aria-pressed="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 3l7 7-3 1-3.5 3.5.5 4.5-1.5 1.5-4-4-5 5-1-1 5-5-4-4L6 14l4.5.5L14 11z"/></svg>
+      </button>
+      <button type="button" class="ib2" id="e-lixo" aria-label="Mandar para a lixeira">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="corpo editando">
+    <div id="e-lixo-aviso" class="caixa aviso-lixo" hidden>
+      <p>Esta anotação está na lixeira.</p>
+      <div class="acoes-pasta"><button type="button" class="btn amarelo mini" id="e-restaurar">Restaurar</button>
+      <button type="button" class="btn contorno mini" id="e-apagar-final">Apagar para sempre</button></div>
+    </div>
+    <input id="e-titulo" class="e-titulo" type="text" placeholder="Título" maxlength="120" autocomplete="off">
+    <div id="e-corpo" class="e-corpo" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto da anotação" data-vazio="Escreva aqui…"></div>
+    <div id="e-itens" class="e-itens" hidden></div>
+    <div id="e-desenho-area" hidden>
+      <div class="ferr" id="e-ferr">
+        <button type="button" data-f="caneta" aria-pressed="true">Caneta</button>
+        <button type="button" data-f="marca" aria-pressed="false">Marca-texto</button>
+        <button type="button" data-f="borracha" aria-pressed="false">Borracha</button>
+        <span class="cs">
+          <button type="button" data-t="auto" class="bola on" aria-label="Cor automática" style="background:var(--tinta)"></button>
+          <button type="button" data-t="amarelo" class="bola" aria-label="Amarelo" style="background:#FDC913"></button>
+          <button type="button" data-t="coral" class="bola" aria-label="Vermelho" style="background:#FF6B57"></button>
+          <button type="button" data-t="azul" class="bola" aria-label="Azul" style="background:#4DA3FF"></button>
+          <button type="button" data-t="verde" class="bola" aria-label="Verde" style="background:#3DDC84"></button>
+        </span>
+        <button type="button" id="e-desfazer">Desfazer</button>
+        <button type="button" id="e-limpar">Limpar</button>
+      </div>
+      <div class="tela-desenho"><canvas id="e-canvas" aria-label="Área de desenho: desenhe com o dedo"></canvas></div>
+    </div>
+  </main>
+  <div class="fer" role="toolbar" aria-label="Ferramentas da anotação">
+    <div class="fer-linha" id="e-fmt">
+      <button type="button" data-cmd="bold" aria-label="Negrito"><b>B</b></button>
+      <button type="button" data-cmd="italic" aria-label="Itálico"><i>I</i></button>
+      <button type="button" data-cmd="underline" aria-label="Sublinhado"><u>S</u></button>
+      <button type="button" data-cmd="insertUnorderedList" aria-label="Lista com marcadores">•</button>
+      <button type="button" id="e-add-item" aria-label="Adicionar item de checklist">☑</button>
+      <button type="button" id="e-desenho" aria-label="Desenho" aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+      </button>
+    </div>
+    <div class="fer-linha">
+      <select id="e-pasta" aria-label="Pasta"></select>
+      <div class="cores" id="e-cores" role="group" aria-label="Cor da anotação"></div>
+    </div>
+  </div>
 </section>
 
 <div id="aviso-topo" class="toast" role="status" hidden></div>

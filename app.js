@@ -5,8 +5,9 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig, PESSOAS } from "./firebase-config.js";
+import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } from "./notas.js";
 
-const VERSAO_APP = "1.0";
+const VERSAO_APP = "1.1";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -26,7 +27,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota"];
 function mostrar(nome) { TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0); }
 let toastTimer;
 function aviso(txt) {
@@ -122,7 +123,7 @@ $("b-sair").addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (u) => {
   usuario = u;
-  if (!u) { liberado = false; if (!recusado) mostrar("login"); return; }
+  if (!u) { liberado = false; pararNotas(); if (!recusado) mostrar("login"); return; }
   if (!emailPermitido(u)) {
     $("recusado-email").textContent = u.email || "";
     recusado = true;
@@ -145,7 +146,7 @@ const FUNCOES = [
   { id: "receitas", nome: "Receitas", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/chef.png)"></span>' },
   { id: "series", nome: "Séries e filmes", sub: "Em breve", icone: SVG.series },
   { id: "moto", nome: "Passeios de moto", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/moto.png)"></span>' },
-  { id: "notas", nome: "Anotações", sub: "Em breve", icone: SVG.notas },
+  { id: "notas", nome: "Anotações", sub: "Carregando…", icone: SVG.notas },
   { id: "contas", nome: "Contas", sub: "Em breve", icone: SVG.contas }
 ];
 const SETA = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
@@ -160,6 +161,7 @@ function desenharInicio() {
 }
 $("cartoes").addEventListener("click", (e) => {
   const c = e.target.closest(".cartao"); if (!c) return;
+  if (c.dataset.f === "notas") { ir("notas"); return; }
   aviso("Essa função chega em breve.");
 });
 
@@ -216,17 +218,32 @@ $("t-digital").addEventListener("change", async (e) => {
 /* ---------- Navegação ---------- */
 function ir(pagina) {
   $("p-inicio").hidden = pagina !== "inicio";
+  $("p-notas").hidden = pagina !== "notas";
   $("p-ajustes").hidden = pagina !== "ajustes";
-  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === pagina));
+  document.querySelector(".barra").hidden = pagina === "notas";
+  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (pagina === "notas" ? "inicio" : pagina)));
   if (pagina === "ajustes") desenharAjustes();
+  if (pagina === "notas") desenharNotas();
   window.scrollTo(0, 0);
 }
 document.querySelector(".barra").addEventListener("click", (e) => {
   const a = e.target.closest(".aba"); if (a) ir(a.dataset.ir);
 });
 
+function contagemNotas(n) {
+  FUNCOES.find((f) => f.id === "notas").sub = n === 0 ? "Nenhuma ainda" : n === 1 ? "1 nota dos dois" : `${n} notas dos dois`;
+  if (!$("p-inicio").hidden) desenharInicio();
+}
+$("n-voltar").addEventListener("click", () => ir("inicio"));
+$("b-copia").addEventListener("click", baixarCopia);
+ligarTelaNotas();
+
 function entrarNoApp() {
   const eu = PESSOAS[(usuario.email || "").toLowerCase()];
+  iniciarNotas({
+    db, pessoas: PESSOAS, aviso, usuario: () => usuario, contagem: contagemNotas,
+    mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
+  });
   $("saudacao").textContent = saudacao(eu.nome);
   desenharInicio();
   ir("inicio");
