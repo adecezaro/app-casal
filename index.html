@@ -368,6 +368,31 @@
   </main>
 </section>
 
+<!-- Acertar contas -->
+<section id="v-acerto" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="a-voltar" aria-label="Voltar sem acertar">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1>Acertar contas</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <p class="acerto-sit" id="a-situacao"></p>
+    <div class="caixa" id="a-modo"><div class="seg" role="radiogroup" aria-label="Quanto acertar">
+      <button type="button" role="radio" data-m="tudo">Tudo</button>
+      <button type="button" role="radio" data-m="parte">Uma parte</button></div></div>
+    <div id="a-parte" hidden>
+      <label class="rotulo" for="a-valor">Quanto foi pago (R$)</label>
+      <input id="a-valor" class="campo" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    </div>
+    <p class="nota" id="a-ajuda"></p>
+    <p id="a-erro" class="erro" role="alert" hidden></p>
+    <button type="button" class="btn amarelo grande" id="a-confirmar">Acertar tudo</button>
+  </main>
+</section>
+
 <div id="aviso-topo" class="toast" role="status" hidden></div>
 
 <script type="module" src="app.js"></script>

@@ -25,8 +25,10 @@ const outro = (l) => (l === "A" ? "N" : "A");
 
 /* ---------- saldo ---------- */
 const abertos = () => gastos.filter((g) => !g.acertoId);
+const parciais = () => acertos.filter((a) => a.tipo === "parcial" && !a.fechadoPor);
 function saldo() { // positivo: Nicole deve ao Anderson; negativo: Anderson deve à Nicole
   let net = 0;
+  for (const p of parciais()) net += p.devedor === "N" ? -p.valor : p.valor; // quem devia pagou uma parte
   for (const g of abertos()) {
     if (g.pagoPor === "A") net += g.partes?.N || 0;
     else net -= g.partes?.A || 0;
@@ -65,6 +67,13 @@ function linhaGasto(g, clicavel) {
     <span class="tx"><b>${esc(g.descricao)}</b><small>${esc(sub ? sub + " · " : "")}${esc(quem)} pagou</small></span>
     <span class="vl"><b>${brl(g.valor)}</b><small>${detalhe ? `${esc(nome(outro(g.pagoPor)))} deve ${brl(detalhe)}` : "sem divisão"}</small></span></button>`;
 }
+function linhaParcial(p, clicavel) {
+  const quando = new Date(ms(p.criadoEm)).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+  return `<button type="button" class="gr" ${clicavel ? `data-parcial="${p.id}"` : "disabled"}>
+    <span class="quem ret">↓</span>
+    <span class="tx"><b>${esc(nome(p.devedor))} pagou parte</b><small>${esc(quando)} · a ${esc(nome(outro(p.devedor)))}</small></span>
+    <span class="vl"><b>${brl(p.valor)}</b></span></button>`;
+}
 const porData = (a, b) => (b.data || "").localeCompare(a.data || "") || ms(b.criadoEm) - ms(a.criadoEm);
 
 export function desenharContas() {
@@ -72,39 +81,69 @@ export function desenharContas() {
   const net = saldo(), t = textoSaldo(net), ab = abertos().sort(porData);
   $("c-saldo-valor").textContent = t.titulo;
   $("c-saldo-sub").textContent = t.sub;
-  $("c-acertar").disabled = ab.length === 0;
+  $("c-acertar").disabled = ab.length === 0 && parciais().length === 0;
   $("c-acertar").hidden = aba === "cofrinhos";
   document.querySelectorAll("#c-abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
   const el = $("c-lista");
   if (aba === "cofrinhos") {
     el.innerHTML = htmlCofrinhos();
   } else if (aba === "aberto") {
-    el.innerHTML = ab.length ? `<div class="glista">${ab.map((g) => linhaGasto(g, true)).join("")}</div>`
-      : `<p class="vazio">Nenhum gasto em aberto. Toque no + para lançar o primeiro.</p>`;
+    const pp = parciais().sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+    el.innerHTML = (pp.length ? `<h3 class="rot">Pagamentos já feitos</h3><div class="glista">${pp.map((p) => linhaParcial(p, true)).join("")}</div><h3 class="rot">Gastos em aberto</h3>` : "")
+      + (ab.length ? `<div class="glista">${ab.map((g) => linhaGasto(g, true)).join("")}</div>`
+      : `<p class="vazio">Nenhum gasto em aberto. Toque no + para lançar o primeiro.</p>`);
   } else {
-    const grupos = acertos.slice().sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+    const grupos = acertos.filter((a) => a.tipo !== "parcial").sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
     el.innerHTML = grupos.length ? grupos.map((a) => {
       const gs = gastos.filter((g) => g.acertoId === a.id).sort(porData);
       const quando = new Date(ms(a.criadoEm)).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
       const res = a.valor ? `${nome(a.devedor)} pagou ${brl(a.valor)} a ${nome(outro(a.devedor))}` : "Sem diferença a pagar";
-      return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
+      return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${acertos.filter((p) => p.fechadoPor === a.id).map((p) => linhaParcial(p, false)).join("")}${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
     }).join("") : `<p class="vazio">Ainda não houve nenhum acerto.</p>`;
   }
   $("c-fab").hidden = aba === "acertados";
 }
 
-async function acertar() {
-  const ab = abertos(), net = saldo();
-  if (!ab.length) return;
-  const t = textoSaldo(net);
-  const msg = net === 0 ? `Arquivar ${ab.length} gasto(s)? Ninguém deve nada.`
-    : `${t.sub}: ${t.titulo}.\n\nMarcar como acertado e arquivar ${ab.length} gasto(s)? O histórico fica guardado.`;
-  if (!confirm(msg)) return;
-  const ref = doc(collection(ctx.db, "acertos"));
-  const lote = writeBatch(ctx.db);
-  lote.set(ref, { criadoEm: serverTimestamp(), por: ctx.usuario().email, valor: Math.abs(net), devedor: net === 0 ? "" : net > 0 ? "N" : "A", qtd: ab.length });
-  ab.forEach((g) => lote.update(doc(ctx.db, "gastos", g.id), { acertoId: ref.id }));
-  try { await lote.commit(); ctx.aviso("Contas acertadas."); } catch { ctx.aviso("Não consegui acertar agora. Tente de novo."); }
+let modoAcerto = "tudo";
+function abrirAcerto() {
+  const net = saldo(), t = textoSaldo(net);
+  if (!abertos().length && !parciais().length) return;
+  modoAcerto = "tudo";
+  $("a-situacao").textContent = net === 0 ? "Ninguém deve nada agora." : `${t.sub}: ${t.titulo}`;
+  $("a-modo").hidden = net === 0;
+  $("a-valor").value = ""; $("a-erro").hidden = true;
+  marcarAcerto(); ctx.mostrar("acerto");
+}
+function marcarAcerto() {
+  const net = saldo();
+  document.querySelectorAll("#a-modo button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.m === modoAcerto)));
+  $("a-parte").hidden = modoAcerto !== "parte";
+  $("a-ajuda").textContent = modoAcerto === "tudo"
+    ? (net === 0 ? `Vai arquivar ${abertos().length} gasto(s) no histórico.` : `${nome(net > 0 ? "N" : "A")} paga ${textoSaldo(net).titulo} a ${nome(net > 0 ? "A" : "N")} e os ${abertos().length} gasto(s) vão para o histórico.`)
+    : `${nome(net > 0 ? "N" : "A")} paga só uma parte agora. Os gastos continuam em aberto e o saldo diminui.`;
+  $("a-confirmar").textContent = modoAcerto === "tudo" ? "Acertar tudo" : "Registrar pagamento";
+}
+async function confirmarAcerto() {
+  const erro = (t) => { const e = $("a-erro"); e.textContent = t; e.hidden = false; };
+  const net = saldo(), devedor = net > 0 ? "N" : "A";
+  $("a-confirmar").disabled = true;
+  try {
+    if (modoAcerto === "parte") {
+      const v = centavos($("a-valor").value);
+      if (!Number.isFinite(v) || v <= 0) return erro("Escreva quanto foi pago. Exemplo: 50,00");
+      if (v >= Math.abs(net)) return erro(`Esse valor é o total ou mais (${brl(Math.abs(net))}). Para pagar tudo, escolha “Tudo”.`);
+      await setDoc(doc(collection(ctx.db, "acertos")), { tipo: "parcial", devedor, valor: v, fechadoPor: "", criadoEm: serverTimestamp(), por: ctx.usuario().email });
+      ctx.aviso("Pagamento registrado."); ctx.voltar(); return;
+    }
+    const ab = abertos(), pp = parciais();
+    const ref = doc(collection(ctx.db, "acertos"));
+    const lote = writeBatch(ctx.db);
+    lote.set(ref, { tipo: "total", criadoEm: serverTimestamp(), por: ctx.usuario().email, valor: Math.abs(net), devedor: net === 0 ? "" : devedor, qtd: ab.length });
+    ab.forEach((g) => lote.update(doc(ctx.db, "gastos", g.id), { acertoId: ref.id }));
+    pp.forEach((p) => lote.update(doc(ctx.db, "acertos", p.id), { fechadoPor: ref.id }));
+    await lote.commit(); ctx.aviso("Contas acertadas."); ctx.voltar();
+  } catch { erro("Não consegui agora. Confira a internet e tente de novo."); }
+  finally { $("a-confirmar").disabled = false; }
 }
 
 /* ---------- formulário de gasto ---------- */
@@ -165,10 +204,15 @@ async function salvarGasto() {
 /* ---------- ligações ---------- */
 export function ligarTelaContas() {
   $("c-fab").addEventListener("click", () => (aba === "cofrinhos" ? abrirFormMeta(null) : abrirForm(null)));
-  $("c-acertar").addEventListener("click", acertar);
+  $("c-acertar").addEventListener("click", abrirAcerto);
+  $("a-voltar").addEventListener("click", () => ctx.voltar());
+  $("a-modo").addEventListener("click", (e) => { const b = e.target.closest("[data-m]"); if (b) { modoAcerto = b.dataset.m; marcarAcerto(); } });
+  $("a-confirmar").addEventListener("click", confirmarAcerto);
   $("c-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenharContas(); } });
   $("c-lista").addEventListener("click", (e) => {
     const m = e.target.closest("[data-meta]"); if (m) { abrirMeta(m.dataset.meta); return; }
+    const pa = e.target.closest("[data-parcial]");
+    if (pa) { const p = acertos.find((x) => x.id === pa.dataset.parcial); if (p && confirm(`Apagar este pagamento de ${brl(p.valor)}? O saldo volta a somar esse valor.`)) deleteDoc(doc(ctx.db, "acertos", p.id)); return; }
     const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id);
   });
   $("g-voltar").addEventListener("click", () => ctx.voltar());

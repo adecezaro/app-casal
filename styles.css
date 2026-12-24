@@ -272,3 +272,5 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .ico.on { border-color: var(--amarelo); background: rgba(253,201,19,.2); }
 .cores.solta { margin-left: 0; gap: 10px; }
 .campo.area { padding: 12px 16px; resize: vertical; min-height: 84px; }
+
+.acerto-sit { font-size: 22px; line-height: 28px; font-weight: 800; padding: 4px; }
