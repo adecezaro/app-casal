@@ -223,3 +223,22 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .dtopo { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 6px 10px; font-weight: 800; font-size: 14px; color: var(--mudo); }
 .dtopo .x { border: 0; background: transparent; color: var(--mudo); font-size: 26px; width: 40px; height: 36px; cursor: pointer; }
 .fer-linha > button .mais { font-size: 14px; margin-left: -2px; align-self: flex-start; }
+
+/* ---- Contas ---- */
+.saldo { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.saldo small { font-size: 16px; font-weight: 700; }
+.saldo strong { font-size: 44px; line-height: 50px; font-weight: 800; letter-spacing: -1px; }
+.glista { display: flex; flex-direction: column; gap: 8px; }
+.gr { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 18px; border: 2px solid var(--linha); background: var(--cartao); color: var(--tinta); cursor: pointer; }
+.gr:disabled { cursor: default; opacity: .85; }
+.gr .quem { flex: none; width: 34px; height: 34px; font-size: 15px; background: var(--amarelo); color: var(--preto); }
+.gr .tx { flex: 1; min-width: 0; }
+.gr .tx b { display: block; font-size: 16px; line-height: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gr .tx small, .gr .vl small { display: block; font-size: 13px; font-weight: 600; color: var(--mudo); overflow: hidden; text-overflow: ellipsis; }
+.gr .vl { flex: none; text-align: right; max-width: 45%; }
+.gr .vl b { display: block; font-size: 16px; font-weight: 800; }
+.rotulo { font-size: 15px; font-weight: 800; margin: 6px 4px 0; display: block; }
+.campo { width: 100%; min-height: 52px; border-radius: 16px; border: 2px solid var(--linha); background: var(--cartao); color: var(--tinta); font: inherit; font-size: 17px; font-weight: 600; padding: 0 16px; }
+.campo:focus { border-color: var(--amarelo); outline: 0; }
+.seg.quatro { flex-wrap: wrap; }
+.seg.quatro button { flex: 1 1 45%; }

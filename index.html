@@ -105,6 +105,32 @@
     </button>
   </div>
 
+  <div id="p-contas" class="pagina" hidden>
+    <header class="hero compacto">
+      <div class="topo">
+        <button type="button" class="volta" id="c-voltar" aria-label="Voltar">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h1>Contas</h1>
+      </div>
+      <div class="saldo" role="status">
+        <small id="c-saldo-sub"></small>
+        <strong id="c-saldo-valor"></strong>
+      </div>
+    </header>
+    <main class="corpo">
+      <button type="button" class="btn amarelo grande" id="c-acertar">Acertar contas</button>
+      <div class="chips" id="c-abas">
+        <button type="button" class="chip on" data-aba="aberto">Em aberto</button>
+        <button type="button" class="chip" data-aba="acertados">Acertados</button>
+      </div>
+      <div id="c-lista"></div>
+    </main>
+    <button type="button" class="fab" id="c-fab" aria-label="Novo gasto">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
   <div id="p-ajustes" class="pagina" hidden>
     <header class="hero">
       <h1>Ajustes</h1>
@@ -139,7 +165,7 @@
       </div>
       <h2 class="sec">Cópia de segurança</h2>
       <div class="caixa">
-        <button type="button" class="linha botao" id="b-copia"><span class="tx"><b>Baixar cópia das anotações</b><small>Um arquivo com todas as anotações, pastas e desenhos.</small></span></button>
+        <button type="button" class="linha botao" id="b-copia"><span class="tx"><b>Baixar cópia dos dados</b><small>Um arquivo com anotações, desenhos, pastas e contas.</small></span></button>
       </div>
       <button id="b-sair" class="btn contorno grande" type="button">Sair da conta</button>
       <p class="nota" id="versao"></p>
@@ -217,6 +243,45 @@
       <div class="cores" id="e-cores" role="group" aria-label="Cor da anotação"></div>
     </div>
   </div>
+</section>
+
+<!-- Formulário de gasto -->
+<section id="v-gasto" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="g-voltar" aria-label="Voltar sem salvar">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1 id="g-titulo">Novo gasto</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <label class="rotulo" for="g-desc">O que foi</label>
+    <input id="g-desc" class="campo" type="text" maxlength="80" placeholder="Ex.: Mercado" autocomplete="off">
+    <label class="rotulo" for="g-valor">Quanto (R$)</label>
+    <input id="g-valor" class="campo" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    <span class="rotulo">Quem pagou</span>
+    <div class="caixa"><div class="seg" id="g-quem" role="radiogroup" aria-label="Quem pagou">
+      <button type="button" role="radio" data-q="A">Anderson</button><button type="button" role="radio" data-q="N">Nicole</button></div></div>
+    <span class="rotulo">Como dividir</span>
+    <div class="caixa"><div class="seg quatro" id="g-div" role="radiogroup" aria-label="Como dividir">
+      <button type="button" role="radio" data-d="meio">Meio a meio</button>
+      <button type="button" role="radio" data-d="soA">Só do Anderson</button>
+      <button type="button" role="radio" data-d="soN">Só da Nicole</button>
+      <button type="button" role="radio" data-d="outro">Outro valor</button></div></div>
+    <div id="g-outro" hidden>
+      <label class="rotulo" for="g-parteA">Parte do Anderson (R$)</label>
+      <input id="g-parteA" class="campo" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off">
+    </div>
+    <p class="nota" id="g-resumo"></p>
+    <label class="rotulo" for="g-cat">Categoria (opcional)</label>
+    <select id="g-cat" class="campo"></select>
+    <label class="rotulo" for="g-data">Data</label>
+    <input id="g-data" class="campo" type="date">
+    <p id="g-erro" class="erro" role="alert" hidden></p>
+    <button type="button" class="btn amarelo grande" id="g-salvar">Salvar</button>
+    <button type="button" class="btn contorno grande" id="g-apagar" hidden>Apagar gasto</button>
+  </main>
 </section>
 
 <div id="aviso-topo" class="toast" role="status" hidden></div>

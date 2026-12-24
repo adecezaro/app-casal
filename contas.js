@@ -1,0 +1,180 @@
+// Divisor de contas do casal (Firestore: coleções "gastos" e "acertos").
+// Valores sempre em centavos (número inteiro). "A" = Anderson, "N" = Nicole (iniciais de PESSOAS).
+import {
+  collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, query, serverTimestamp, writeBatch
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+const CATEGORIAS = ["Mercado", "Casa", "Comida fora", "Lazer", "Transporte", "Saúde", "Viagem", "Outros"];
+const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const dataBR = (iso) => { const [y, m, d] = (iso || "").split("-").map(Number); if (!y) return ""; return new Date(y, m - 1, d).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", ""); };
+const ms = (t) => (t && t.toMillis ? t.toMillis() : Date.now());
+
+let ctx = null, gastos = [], acertos = [], unsubG = null, unsubA = null;
+let aba = "aberto";
+let edicao = null; // { id, nova }
+let quemPagou = "A", divisao = "meio";
+
+const nome = (l) => (Object.values(ctx.pessoas).find((p) => p.inicial === l) || { nome: "?" }).nome;
+const euLetra = () => (ctx.pessoas[(ctx.usuario().email || "").toLowerCase()] || { inicial: "A" }).inicial;
+const outro = (l) => (l === "A" ? "N" : "A");
+
+/* ---------- saldo ---------- */
+const abertos = () => gastos.filter((g) => !g.acertoId);
+function saldo() { // positivo: Nicole deve ao Anderson; negativo: Anderson deve à Nicole
+  let net = 0;
+  for (const g of abertos()) {
+    if (g.pagoPor === "A") net += g.partes?.N || 0;
+    else net -= g.partes?.A || 0;
+  }
+  return net;
+}
+function textoSaldo(net) {
+  if (net === 0) return { titulo: "Tudo certo", sub: "Ninguém deve nada a ninguém." };
+  const deve = net > 0 ? "N" : "A", recebe = outro(deve);
+  return { titulo: brl(Math.abs(net)), sub: `${nome(deve)} deve a ${nome(recebe)}` };
+}
+
+/* ---------- banco em tempo real ---------- */
+export function iniciarContas(c) {
+  ctx = c; pararContas();
+  unsubG = onSnapshot(query(collection(ctx.db, "gastos")), (snap) => {
+    gastos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    desenharContas();
+    const t = textoSaldo(saldo()); ctx.resumo(saldo() === 0 ? t.titulo : `${t.sub} ${t.titulo}`);
+  }, () => ctx.aviso("Não consegui carregar as contas."));
+  unsubA = onSnapshot(query(collection(ctx.db, "acertos")), (snap) => {
+    acertos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    desenharContas();
+  });
+}
+export function pararContas() { unsubG?.(); unsubA?.(); unsubG = unsubA = null; gastos = []; acertos = []; }
+
+/* ---------- tela de contas ---------- */
+function linhaGasto(g, clicavel) {
+  const quem = nome(g.pagoPor);
+  const parte = g.partes || {};
+  const detalhe = g.pagoPor === "A" ? parte.N : parte.A;
+  const sub = [g.categoria, dataBR(g.data)].filter(Boolean).join(" · ");
+  return `<button type="button" class="gr" ${clicavel ? `data-id="${g.id}"` : "disabled"}>
+    <span class="quem">${esc(g.pagoPor)}</span>
+    <span class="tx"><b>${esc(g.descricao)}</b><small>${esc(sub ? sub + " · " : "")}${esc(quem)} pagou</small></span>
+    <span class="vl"><b>${brl(g.valor)}</b><small>${detalhe ? `${esc(nome(outro(g.pagoPor)))} deve ${brl(detalhe)}` : "sem divisão"}</small></span></button>`;
+}
+const porData = (a, b) => (b.data || "").localeCompare(a.data || "") || ms(b.criadoEm) - ms(a.criadoEm);
+
+export function desenharContas() {
+  if (!ctx || !$("p-contas")) return;
+  const net = saldo(), t = textoSaldo(net), ab = abertos().sort(porData);
+  $("c-saldo-valor").textContent = t.titulo;
+  $("c-saldo-sub").textContent = t.sub;
+  $("c-acertar").disabled = ab.length === 0;
+  document.querySelectorAll("#c-abas button").forEach((b) => b.classList.toggle("on", b.dataset.aba === aba));
+  const el = $("c-lista");
+  if (aba === "aberto") {
+    el.innerHTML = ab.length ? `<div class="glista">${ab.map((g) => linhaGasto(g, true)).join("")}</div>`
+      : `<p class="vazio">Nenhum gasto em aberto. Toque no + para lançar o primeiro.</p>`;
+  } else {
+    const grupos = acertos.slice().sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm));
+    el.innerHTML = grupos.length ? grupos.map((a) => {
+      const gs = gastos.filter((g) => g.acertoId === a.id).sort(porData);
+      const quando = new Date(ms(a.criadoEm)).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+      const res = a.valor ? `${nome(a.devedor)} pagou ${brl(a.valor)} a ${nome(outro(a.devedor))}` : "Sem diferença a pagar";
+      return `<h3 class="rot">${esc(quando)} · ${esc(res)}</h3><div class="glista">${gs.map((g) => linhaGasto(g, false)).join("")}</div>`;
+    }).join("") : `<p class="vazio">Ainda não houve nenhum acerto.</p>`;
+  }
+  $("c-fab").hidden = aba !== "aberto";
+}
+
+async function acertar() {
+  const ab = abertos(), net = saldo();
+  if (!ab.length) return;
+  const t = textoSaldo(net);
+  const msg = net === 0 ? `Arquivar ${ab.length} gasto(s)? Ninguém deve nada.`
+    : `${t.sub}: ${t.titulo}.\n\nMarcar como acertado e arquivar ${ab.length} gasto(s)? O histórico fica guardado.`;
+  if (!confirm(msg)) return;
+  const ref = doc(collection(ctx.db, "acertos"));
+  const lote = writeBatch(ctx.db);
+  lote.set(ref, { criadoEm: serverTimestamp(), por: ctx.usuario().email, valor: Math.abs(net), devedor: net === 0 ? "" : net > 0 ? "N" : "A", qtd: ab.length });
+  ab.forEach((g) => lote.update(doc(ctx.db, "gastos", g.id), { acertoId: ref.id }));
+  try { await lote.commit(); ctx.aviso("Contas acertadas."); } catch { ctx.aviso("Não consegui acertar agora. Tente de novo."); }
+}
+
+/* ---------- formulário de gasto ---------- */
+function centavos(txt) {
+  const n = Number(String(txt).trim().replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) ? Math.round(n * 100) : NaN;
+}
+function lerPartes(valor) {
+  if (divisao === "meio") { const metade = Math.floor(valor / 2), resto = valor - metade * 2; const p = { A: metade, N: metade }; p[quemPagou] += resto; return p; }
+  if (divisao === "soA") return { A: valor, N: 0 };
+  if (divisao === "soN") return { A: 0, N: valor };
+  const a = centavos($("g-parteA").value);
+  return { A: a, N: valor - a };
+}
+function marcarForm() {
+  document.querySelectorAll("#g-quem button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.q === quemPagou)));
+  document.querySelectorAll("#g-div button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.d === divisao)));
+  $("g-outro").hidden = divisao !== "outro";
+  const v = centavos($("g-valor").value);
+  $("g-resumo").textContent = Number.isFinite(v) && v > 0 && (divisao !== "outro" || Number.isFinite(centavos($("g-parteA").value)))
+    ? (() => { const p = lerPartes(v); return `Anderson: ${brl(p.A)} · Nicole: ${brl(p.N)}`; })() : "";
+}
+function abrirForm(id) {
+  const g = id ? gastos.find((x) => x.id === id) : null;
+  edicao = { id: id || doc(collection(ctx.db, "gastos")).id, nova: !g };
+  $("g-titulo").textContent = g ? "Editar gasto" : "Novo gasto";
+  $("g-desc").value = g?.descricao || "";
+  $("g-valor").value = g ? (g.valor / 100).toFixed(2).replace(".", ",") : "";
+  quemPagou = g?.pagoPor || euLetra();
+  const p = g?.partes;
+  divisao = !g ? "meio" : p.A === 0 ? "soN" : p.N === 0 ? "soA" : Math.abs(p.A - p.N) <= 1 ? "meio" : "outro";
+  $("g-parteA").value = p ? (p.A / 100).toFixed(2).replace(".", ",") : "";
+  $("g-cat").innerHTML = `<option value="">Sem categoria</option>` + CATEGORIAS.map((c) => `<option ${c === g?.categoria ? "selected" : ""}>${c}</option>`).join("");
+  $("g-data").value = g?.data || hojeISO();
+  $("g-apagar").hidden = !g; $("g-erro").hidden = true;
+  marcarForm(); ctx.mostrar("gasto");
+  if (!g) setTimeout(() => $("g-desc").focus(), 50);
+}
+async function salvarGasto() {
+  const erro = (t) => { const e = $("g-erro"); e.textContent = t; e.hidden = false; };
+  const descricao = $("g-desc").value.trim(), valor = centavos($("g-valor").value);
+  if (!descricao) return erro("Escreva o que foi.");
+  if (!Number.isFinite(valor) || valor <= 0) return erro("Escreva um valor maior que zero. Exemplo: 45,90");
+  if (valor > 100000000) return erro("Esse valor está grande demais. Confira.");
+  const partes = lerPartes(valor);
+  if (!Number.isFinite(partes.A) || partes.A < 0 || partes.N < 0) return erro("A parte do Anderson precisa estar entre zero e o valor total.");
+  const dados = { descricao, valor, pagoPor: quemPagou, partes, categoria: $("g-cat").value, data: $("g-data").value || hojeISO(), editadoEm: serverTimestamp() };
+  $("g-salvar").disabled = true;
+  try {
+    const ref = doc(ctx.db, "gastos", edicao.id);
+    if (edicao.nova) await setDoc(ref, { ...dados, criadoEm: serverTimestamp(), autor: ctx.usuario().email, acertoId: "" });
+    else await updateDoc(ref, dados);
+    ctx.voltar();
+  } catch { erro("Não consegui salvar agora. Confira a internet e tente de novo."); }
+  finally { $("g-salvar").disabled = false; }
+}
+
+/* ---------- ligações ---------- */
+export function ligarTelaContas() {
+  $("c-fab").addEventListener("click", () => abrirForm(null));
+  $("c-acertar").addEventListener("click", acertar);
+  $("c-abas").addEventListener("click", (e) => { const b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenharContas(); } });
+  $("c-lista").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) abrirForm(b.dataset.id); });
+  $("g-voltar").addEventListener("click", () => ctx.voltar());
+  $("g-salvar").addEventListener("click", salvarGasto);
+  $("g-quem").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) { quemPagou = b.dataset.q; marcarForm(); } });
+  $("g-div").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (b) { divisao = b.dataset.d; marcarForm(); } });
+  ["g-valor", "g-parteA"].forEach((id) => $(id).addEventListener("input", marcarForm));
+  $("g-apagar").addEventListener("click", async () => {
+    if (!confirm("Apagar este gasto? Não dá para desfazer.")) return;
+    await deleteDoc(doc(ctx.db, "gastos", edicao.id)); ctx.voltar();
+  });
+}
+
+export const dadosContas = () => ({
+  gastos: gastos.map((g) => ({ ...g, criadoEm: g.criadoEm?.toDate?.().toISOString?.() || null, editadoEm: g.editadoEm?.toDate?.().toISOString?.() || null })),
+  acertos: acertos.map((a) => ({ ...a, criadoEm: a.criadoEm?.toDate?.().toISOString?.() || null }))
+});

@@ -437,9 +437,9 @@ vv?.addEventListener("resize", seguirTeclado); vv?.addEventListener("scroll", se
 }
 
 /* ---------- cópia de segurança ---------- */
-export function baixarCopia() {
+export function baixarCopia(extra = {}) {
   const dados = {
-    geradoEm: new Date().toISOString(),
+    geradoEm: new Date().toISOString(), ...extra,
     pastas: pastas.map((p) => ({ id: p.id, nome: p.nome })),
     notas: notas.map((n) => ({
       id: n.id, titulo: n.titulo || "", texto: texto(n.corpo), corpoHtml: limpar(n.corpo || ""), itens: n.itens || [],
