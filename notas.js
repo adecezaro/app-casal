@@ -380,6 +380,24 @@ export function ligarTelaNotas() {
     await deleteDoc(doc(ctx.db, "notas", atual.id)); atual = null; ctx.voltar();
   });
   iniciarDesenho();
+  // Mantém a barra de ferramentas logo acima do teclado (Android e iPhone).
+  const vv = window.visualViewport;
+  const seguirTeclado = () => {
+    const kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--kb", kb + "px");
+  };
+  // Ao digitar, a barra mostra só a formatação (linha enxuta); ao sair do texto, volta completa.
+  const nota = $("v-nota");
+  nota.addEventListener("focusin", (e) => {
+    if (e.target.matches("#e-corpo, #e-titulo, .item input[type=text]")) {
+      document.documentElement.classList.add("teclado");
+      setTimeout(() => e.target.scrollIntoView?.({ block: "center", behavior: "smooth" }), 300);
+    }
+  });
+  nota.addEventListener("focusout", () => setTimeout(() => {
+    if (!document.activeElement?.matches("#e-corpo, #e-titulo, .item input[type=text]")) document.documentElement.classList.remove("teclado");
+  }, 100));
+vv?.addEventListener("resize", seguirTeclado); vv?.addEventListener("scroll", seguirTeclado);
   addEventListener("resize", () => atual && mostrarDesenho && ajustarDesenho());
   document.addEventListener("visibilitychange", () => { if (document.hidden && atual && dirty) salvar(); });
 }

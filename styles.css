@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; }
 /* Ícones feitos de máscara (usam a cor do texto) */
 .mk { display: block; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
 .mk.grande { width: 96px; height: 96px; color: var(--amarelo); }
-.mk.logo { width: 84px; height: 66px; margin-bottom: 14px; }
+.mk.logo { width: 92px; height: 84px; margin-bottom: 14px; }
 
 /* Faixa amarela do topo */
 .hero {
@@ -192,7 +192,7 @@ button { font: inherit; color: inherit; }
 .tela-desenho { border: 2px solid var(--linha); border-radius: 18px; background: var(--cartao); overflow: hidden; }
 #e-canvas { display: block; touch-action: none; width: 100%; }
 .aviso-lixo { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-weight: 700; }
-.fer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--cartao); border-top: 2px solid var(--linha); padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px); display: flex; flex-direction: column; gap: 8px; z-index: 6; }
+.fer { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); background: var(--cartao); border-top: 2px solid var(--linha); padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px); display: flex; flex-direction: column; gap: 8px; z-index: 6; }
 .fer-linha { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; }
 .fer-linha > button { flex: none; width: 46px; height: 46px; border-radius: 14px; border: 2px solid var(--linha); background: transparent; color: var(--tinta); font-size: 20px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .fer-linha > button[aria-pressed="true"] { background: var(--amarelo); border-color: var(--amarelo); color: var(--preto); }
@@ -209,3 +209,9 @@ body { overflow-x: hidden; }
 .busca input { width: 100%; }
 .buscarow > * { min-width: 0; }
 .vt { flex: none; }
+
+/* teclado aberto: só a linha de formatação, bem à vista */
+html.teclado .fer-linha:nth-of-type(2) { display: none; }
+html.teclado .fer { padding-bottom: 8px; box-shadow: 0 -4px 16px rgba(0,0,0,.25); }
+html.teclado #v-nota .corpo { padding-bottom: 90px; }
+.fer-linha > button { touch-action: manipulation; }

@@ -1,7 +1,7 @@
 {
-  "name": "App de Casal",
-  "short_name": "Casal",
-  "description": "App particular de Anderson e Nicole",
+  "name": "Fumigas",
+  "short_name": "Fumigas",
+  "description": "Fumigas: app particular de Anderson e Nicole",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

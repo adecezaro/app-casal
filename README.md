@@ -1,4 +1,4 @@
-# App de Casal
+# Fumigas (App de Casal)
 
 App particular de Anderson e Nicole. Só os dois e-mails autorizados conseguem entrar
 (regras do Firestore). Nada secreto fica neste repositório: a configuração do Firebase
