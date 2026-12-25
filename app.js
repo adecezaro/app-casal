@@ -9,7 +9,7 @@ import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } 
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.1";
+const VERSAO_APP = "2.2";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -30,7 +30,11 @@ aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
 const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform"];
-function mostrar(nome) { TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0); }
+let versaoNova = false; // há versão nova do app esperando; recarrega ao voltar para a tela principal (nunca no meio de uma edição)
+function mostrar(nome) {
+  if (versaoNova && nome === "app") { location.reload(); return; }
+  TELAS.forEach((t) => ($("v-" + t).hidden = t !== nome)); window.scrollTo(0, 0);
+}
 let toastTimer;
 function aviso(txt) {
   const el = $("aviso-topo"); el.textContent = txt; el.hidden = false;
@@ -226,6 +230,7 @@ function ir(pagina) {
   $("p-ajustes").hidden = pagina !== "ajustes";
   document.querySelector(".barra").hidden = pagina === "notas" || pagina === "contas";
   document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (pagina === "notas" || pagina === "contas" ? "inicio" : pagina)));
+  if (pagina === "inicio") desenharInicio();
   if (pagina === "ajustes") desenharAjustes();
   if (pagina === "notas") desenharNotas();
   if (pagina === "contas") desenharContas();
@@ -268,4 +273,12 @@ function entrarNoApp() {
 }
 
 /* ---------- Instalação no celular (cache dos arquivos do app) ---------- */
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const tinhaControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!tinhaControle) return; // primeira instalação: não precisa recarregar
+    versaoNova = true;
+    if (!$("v-app").hidden && $("v-nota").hidden) location.reload(); // já está na tela principal: atualiza agora
+  });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
