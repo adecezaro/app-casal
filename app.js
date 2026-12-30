@@ -7,9 +7,10 @@ import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10
 import { firebaseConfig, PESSOAS } from "./firebase-config.js";
 import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } from "./notas.js";
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
+import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.3";
+const VERSAO_APP = "2.4";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -29,7 +30,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform", "sbusca", "stitulo", "ssorteio"];
 let versaoNova = false; // há versão nova do app esperando; recarrega ao voltar para a tela principal (nunca no meio de uma edição)
 function mostrar(nome) {
   if (versaoNova && nome === "app") { location.reload(); return; }
@@ -129,7 +130,7 @@ $("b-sair").addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (u) => {
   usuario = u;
-  if (!u) { liberado = false; pararNotas(); pararContas(); pararCofrinhos(); if (!recusado) mostrar("login"); return; }
+  if (!u) { liberado = false; pararNotas(); pararContas(); pararCofrinhos(); pararSeries(); if (!recusado) mostrar("login"); return; }
   if (!emailPermitido(u)) {
     $("recusado-email").textContent = u.email || "";
     recusado = true;
@@ -150,7 +151,7 @@ const SVG = {
 };
 const FUNCOES = [
   { id: "receitas", nome: "Receitas", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/chef.png)"></span>' },
-  { id: "series", nome: "Séries e filmes", sub: "Em breve", icone: SVG.series },
+  { id: "series", nome: "Séries e filmes", sub: "Carregando…", icone: SVG.series },
   { id: "moto", nome: "Passeios de moto", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/moto.png)"></span>' },
   { id: "notas", nome: "Anotações", sub: "Carregando…", icone: SVG.notas },
   { id: "contas", nome: "Contas", sub: "Carregando…", icone: SVG.contas }
@@ -169,6 +170,7 @@ $("cartoes").addEventListener("click", (e) => {
   const c = e.target.closest(".cartao"); if (!c) return;
   if (c.dataset.f === "notas") { ir("notas"); return; }
   if (c.dataset.f === "contas") { ir("contas"); return; }
+  if (c.dataset.f === "series") { ir("series"); return; }
   aviso("Essa função chega em breve.");
 });
 
@@ -227,13 +229,15 @@ function ir(pagina) {
   $("p-inicio").hidden = pagina !== "inicio";
   $("p-notas").hidden = pagina !== "notas";
   $("p-contas").hidden = pagina !== "contas";
+  $("p-series").hidden = pagina !== "series";
   $("p-ajustes").hidden = pagina !== "ajustes";
-  document.querySelector(".barra").hidden = pagina === "notas" || pagina === "contas";
-  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (pagina === "notas" || pagina === "contas" ? "inicio" : pagina)));
+  document.querySelector(".barra").hidden = ["notas", "contas", "series"].includes(pagina);
+  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (["notas", "contas", "series"].includes(pagina) ? "inicio" : pagina)));
   if (pagina === "inicio") desenharInicio();
   if (pagina === "ajustes") desenharAjustes();
   if (pagina === "notas") desenharNotas();
   if (pagina === "contas") desenharContas();
+  if (pagina === "series") desenharSeries();
   window.scrollTo(0, 0);
 }
 document.querySelector(".barra").addEventListener("click", (e) => {
@@ -247,12 +251,13 @@ function contagemNotas(n) {
 $("n-voltar").addEventListener("click", () => ir("inicio"));
 $("c-voltar").addEventListener("click", () => ir("inicio"));
 $("j-voltar").addEventListener("click", () => ir("inicio"));
+$("s-voltar").addEventListener("click", () => ir("inicio"));
 
 /* ---------- Botão "voltar" do celular ----------
    Cada tela já tem seu botão voltar no topo. O voltar do celular aperta esse mesmo botão,
    então os dois fazem exatamente a mesma coisa. Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
-const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar" };
-const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", ajustes: "j-voltar" };
+const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar" };
+const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", series: "s-voltar", ajustes: "j-voltar" };
 function botaoVoltarAtual() {
   for (const [t, b] of Object.entries(VOLTAR_DA_TELA)) if (!$("v-" + t).hidden) return $(b);
   if ($("v-app").hidden) return null; // carregando, login, trava: não mexe
@@ -269,9 +274,10 @@ window.addEventListener("popstate", () => {
   podeSair = true; setTimeout(() => (podeSair = false), 2500);
   history.pushState({ fumigas: 1 }, ""); aviso("Toque em voltar de novo para sair.");
 });
-$("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos() }));
+$("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos(), ...dadosSeries() }));
 ligarTelaContas();
 ligarTelasCofrinhos();
+ligarTelasSeries();
 ligarTelaNotas();
 
 function entrarNoApp() {
@@ -282,6 +288,11 @@ function entrarNoApp() {
   });
   iniciarCofrinhos({
     db, pessoas: PESSOAS, aviso, usuario: () => usuario, redesenhar: () => desenharContas(),
+    mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
+  });
+  iniciarSeries({
+    db, pessoas: PESSOAS, aviso, usuario: () => usuario,
+    resumo: (t) => { FUNCOES.find((f) => f.id === "series").sub = t; if (!$("p-inicio").hidden) desenharInicio(); },
     mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
   });
   iniciarContas({

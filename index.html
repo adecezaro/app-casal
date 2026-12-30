@@ -134,6 +134,29 @@
     </button>
   </div>
 
+  <div id="p-series" class="pagina" hidden>
+    <header class="hero compacto">
+      <div class="topo">
+        <button type="button" class="volta" id="s-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1>Séries e filmes</h1>
+      </div>
+      <div class="saldo" role="status"><small id="s-sub"></small><strong id="s-total"></strong></div>
+    </header>
+    <main class="corpo">
+      <button type="button" class="btn amarelo grande" id="s-sortear">Escolher por nós</button>
+      <div class="chips" id="s-abas">
+        <button type="button" class="chip on" data-aba="fila">Fila</button>
+        <button type="button" class="chip" data-aba="dois">Os dois querem</button>
+        <button type="button" class="chip" data-aba="vistos">Assistidos</button>
+      </div>
+      <div class="chips" id="s-filtros"></div>
+      <div id="s-lista"></div>
+    </main>
+    <button type="button" class="fab" id="s-fab" aria-label="Adicionar filme ou série">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
   <div id="p-ajustes" class="pagina" hidden>
     <header class="hero compacto">
       <div class="topo">
@@ -289,6 +312,65 @@
     <button type="button" class="btn amarelo grande" id="g-salvar">Salvar</button>
     <button type="button" class="btn contorno grande" id="g-restaurar" hidden>Voltar para “Em aberto”</button>
     <button type="button" class="btn contorno grande" id="g-apagar" hidden>Apagar gasto</button>
+  </main>
+</section>
+
+<!-- Séries e filmes: buscar -->
+<section id="v-sbusca" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="b-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>Adicionar</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <label class="rotulo" for="b-q">Buscar filme ou série</label>
+    <input id="b-q" class="campo" type="search" maxlength="80" placeholder="Ex.: Interestelar" autocomplete="off">
+    <p class="nota" id="b-msg"></p>
+    <div class="glista" id="b-res"></div>
+    <h2 class="sec">Adicionar sem busca</h2>
+    <div class="caixa"><div class="seg" id="b-manual-tipo" role="radiogroup" aria-label="Tipo">
+      <button type="button" role="radio" data-tp="movie">Filme</button><button type="button" role="radio" data-tp="tv">Série</button></div></div>
+    <input id="b-manual-nome" class="campo" type="text" maxlength="90" placeholder="Nome" autocomplete="off">
+    <p id="b-erro" class="erro" role="alert" hidden></p>
+    <button type="button" class="btn contorno grande" id="b-manual-add">Adicionar à lista</button>
+    <p class="nota peq">Dados de filmes e séries: TMDB. Onde assistir: JustWatch. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
+  </main>
+</section>
+
+<!-- Séries e filmes: detalhe -->
+<section id="v-stitulo" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="st-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="st-nome"></h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <div class="detalhe-t"><div class="capa-g" id="st-capa"></div><div class="meta-t" id="st-meta"></div></div>
+    <p class="sinopse" id="st-sin"></p>
+    <h2 class="sec">Onde assistir</h2>
+    <div class="chips quebra" id="st-plats"></div>
+    <div id="st-quem-bloco"><h2 class="sec">Quem quer ver</h2><div class="quem-t" id="st-quem"></div></div>
+    <div id="st-notas-bloco" hidden><h2 class="sec">Notas</h2><div class="caixa" id="st-notas"></div></div>
+    <button type="button" class="btn amarelo grande" id="st-visto">Marcar como assistido</button>
+    <button type="button" class="btn contorno grande" id="st-remover">Remover da lista</button>
+  </main>
+</section>
+
+<!-- Séries e filmes: sorteio -->
+<section id="v-ssorteio" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="ss-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>Escolher por nós</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <div class="chips quebra" id="ss-filtros"></div>
+    <p class="nota" id="ss-info"></p>
+    <button type="button" class="btn amarelo grande" id="ss-sortear">Sortear</button>
+    <div id="ss-res"></div>
   </main>
 </section>
 
