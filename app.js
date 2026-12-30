@@ -9,7 +9,7 @@ import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } 
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.2";
+const VERSAO_APP = "2.3";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -246,6 +246,29 @@ function contagemNotas(n) {
 }
 $("n-voltar").addEventListener("click", () => ir("inicio"));
 $("c-voltar").addEventListener("click", () => ir("inicio"));
+$("j-voltar").addEventListener("click", () => ir("inicio"));
+
+/* ---------- Botão "voltar" do celular ----------
+   Cada tela já tem seu botão voltar no topo. O voltar do celular aperta esse mesmo botão,
+   então os dois fazem exatamente a mesma coisa. Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
+const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar" };
+const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", ajustes: "j-voltar" };
+function botaoVoltarAtual() {
+  for (const [t, b] of Object.entries(VOLTAR_DA_TELA)) if (!$("v-" + t).hidden) return $(b);
+  if ($("v-app").hidden) return null; // carregando, login, trava: não mexe
+  for (const [p, b] of Object.entries(VOLTAR_DA_PAGINA)) if (!$("p-" + p).hidden) return $(b);
+  return null; // Início
+}
+let podeSair = false;
+try { history.replaceState({ fumigas: 0 }, ""); history.pushState({ fumigas: 1 }, ""); } catch {}
+window.addEventListener("popstate", () => {
+  const b = botaoVoltarAtual();
+  if (b) { history.pushState({ fumigas: 1 }, ""); b.click(); return; }
+  if ($("v-app").hidden) { history.pushState({ fumigas: 1 }, ""); return; }
+  if (podeSair) { history.back(); return; } // segundo voltar seguido no Início: sai do app
+  podeSair = true; setTimeout(() => (podeSair = false), 2500);
+  history.pushState({ fumigas: 1 }, ""); aviso("Toque em voltar de novo para sair.");
+});
 $("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos() }));
 ligarTelaContas();
 ligarTelasCofrinhos();
