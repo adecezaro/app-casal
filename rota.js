@@ -146,35 +146,39 @@ const quebrarEndereco = (end) => {
   return { rua, num, cidade: u ? u[1].trim() : "", uf: u ? u[2] : "" };
 };
 // Procura o ponto no mapa, do mais preciso (nome + cidade, rua + número) até a cidade. "preciso" = achou rua ou lugar, não só a cidade.
+const SC_BOX = "&viewbox=-53.9,-25.9,-48.3,-29.4&bounded=1";
 export async function acharLugar(nome, endereco) {
   const { rua, num, cidade, uf } = quebrarEndereco(endereco), regiao = [cidade, uf].filter(Boolean).join(", ");
   const tentativas = [];
   if (nome && regiao) tentativas.push([`${nome}, ${regiao}`, true]);
   if (rua && num && regiao) tentativas.push([`${num} ${rua}, ${regiao}`, true]);
   if (rua && regiao) tentativas.push([`${rua}, ${regiao}`, true]);
-  if (!regiao && nome) { tentativas.push([nome, true, "&viewbox=-53.9,-25.9,-48.3,-29.4&bounded=1"]); tentativas.push([`${nome}, Brasil`, true]); } // 1º só dentro de Santa Catarina
+  if (!regiao && nome) tentativas.push([nome, true, SC_BOX]); // só dentro de Santa Catarina: sem a cidade, procurar no Brasil todo acha lugar de outro estado
   if (regiao) tentativas.push([regiao, false]);
   for (let i = 0; i < tentativas.length; i++) {
     const [q, preciso, extra = ""] = tentativas[i];
     try {
       if (i) await pausa(1100);
       const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR${extra}&q=${encodeURIComponent(q)}`, 9000);
-      if (g.length && (!preciso || Number(g[0].place_rank || 30) >= 16)) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso };
+      if (g.length && (!preciso || Number(g[0].place_rank || 30) >= 16)) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso, rotulo: String(g[0].display_name || "").slice(0, 120) };
     } catch { /* tenta a próxima */ }
   }
   throw new Error("nao-achei");
 }
 
 // Texto digitado ou colado ("Bombordo Bistrô, Bombinhas, SC"): tenta o texto inteiro e depois tira o começo, até sobrar só a cidade.
+// Sem estado no texto, procura só dentro de Santa Catarina (a maioria dos passeios); com estado, procura no Brasil.
+const TEM_ESTADO = /\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b|santa catarina|rio grande do sul|paran[áa]|s[ãa]o paulo|minas gerais|uruguai/i;
 export async function acharTexto(texto) {
   const partes = String(texto || "").split(",").map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < Math.min(partes.length, 4); i++) {
-    if (partes.slice(i).join(", ").length <= 2) break; // sobrou só o estado: não serve
-    const q = partes.slice(i).join(", ") + (partes.slice(i).length === 1 && !/brasil/i.test(partes[i]) && i === 0 ? ", Brasil" : "");
+    const sub = partes.slice(i).join(", ");
+    if (sub.length <= 2) break; // sobrou só o estado: não serve
+    const extra = TEM_ESTADO.test(sub) ? "" : SC_BOX;
     try {
       if (i) await pausa(1100);
-      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`, 9000);
-      if (g.length) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso: i === 0 };
+      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR${extra}&q=${encodeURIComponent(sub)}`, 9000);
+      if (g.length) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso: i === 0, rotulo: String(g[0].display_name || "").slice(0, 120) };
     } catch { /* tenta o próximo */ }
   }
   throw new Error("nao-achei");

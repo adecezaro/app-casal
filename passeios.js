@@ -203,7 +203,7 @@ async function calcularNovo() {
   const t = $("np-nome").value.trim(); erroNovo("");
   if (t.length < 3) { erroNovo("Digite a cidade e o estado, por exemplo: Treviso, SC."); return; }
   $("np-calcular").disabled = true; $("np-res").innerHTML = '<p class="nota">Calculando a rota e as paradas… pode levar alguns segundos.</p>';
-  try { pontoCalc = null; if (!pontoLink) pontoCalc = await acharTexto(t); const pt = pontoLink || pontoCalc; calc = await calcularRota(pt); previa(calc); if (pt && pt.preciso === false) $("np-res").insertAdjacentHTML("beforeend", '<p class="nota peq">Achei só a região do lugar: km e tempo valem até lá. No Maps e no Waze o app usa o endereço escrito.</p>'); }
+  try { pontoCalc = null; if (!pontoLink) pontoCalc = await acharTexto(t); const pt = pontoLink || pontoCalc; calc = await calcularRota(pt); previa(calc); $("np-res").insertAdjacentHTML("beforeend", `${pt && pt.rotulo ? `<p class="nota peq">Lugar encontrado: ${esc(pt.rotulo)}</p>` : ""}${pt && pt.preciso === false ? '<p class="nota peq">Achei só a região do lugar: km e tempo valem até lá. No Maps e no Waze o app usa o endereço escrito.</p>' : ""}${calc.km > 600 ? `<p class="erro">Esse lugar fica a ${calc.km} km de Florianópolis. Confira se é o lugar certo: coloque a cidade e o estado depois do nome.</p>` : ""}`); }
   catch (e) {
     calc = null; $("np-res").innerHTML = "";
     erroNovo(e.message === "nao-achei" ? "Não achei esse lugar. Confira o nome e coloque o estado (ex.: Treviso, SC), ou informe o km e o tempo abaixo." : "Não consegui calcular a rota agora. Informe o km e o tempo abaixo (veja no Google Maps) que eu monto as paradas.");
