@@ -18,7 +18,7 @@ import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosConta
     try { sessionStorage.setItem("fumigas-share", JSON.stringify({ title: q.get("title") || "", text: q.get("text") || "", url: q.get("url") || "" })); } catch {}
     try { history.replaceState(null, "", location.pathname); } catch {}
   } }
-const VERSAO_APP = "3.2";
+const VERSAO_APP = "3.3";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);

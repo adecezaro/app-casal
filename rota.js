@@ -164,3 +164,18 @@ export async function acharLugar(nome, endereco) {
   }
   throw new Error("nao-achei");
 }
+
+// Texto digitado ou colado ("Bombordo Bistrô, Bombinhas, SC"): tenta o texto inteiro e depois tira o começo, até sobrar só a cidade.
+export async function acharTexto(texto) {
+  const partes = String(texto || "").split(",").map((s) => s.trim()).filter(Boolean);
+  for (let i = 0; i < Math.min(partes.length, 4); i++) {
+    if (partes.slice(i).join(", ").length <= 2) break; // sobrou só o estado: não serve
+    const q = partes.slice(i).join(", ") + (partes.slice(i).length === 1 && !/brasil/i.test(partes[i]) && i === 0 ? ", Brasil" : "");
+    try {
+      if (i) await pausa(1100);
+      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`, 9000);
+      if (g.length) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso: i === 0 };
+    } catch { /* tenta o próximo */ }
+  }
+  throw new Error("nao-achei");
+}
