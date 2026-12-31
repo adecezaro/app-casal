@@ -328,3 +328,11 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .estrelas button { background: none; border: 0; font-size: 28px; line-height: 1; padding: 2px 3px; color: var(--linha); cursor: pointer; }
 .estrelas button.on { color: var(--amarelo); }
 .nota.peq { font-size: 12px; margin-top: 18px; }
+
+/* Descobrir */
+.desc-pessoa { margin: 2px 0 6px; }
+.desc-pessoa > b { display: block; font-size: 14px; color: var(--mudo); margin: 4px 2px; }
+.tc.sem-clique { cursor: default; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+#d-disp { margin: 16px 0; }
+#d-disp .tc { justify-content: space-between; }

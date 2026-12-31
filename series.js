@@ -232,3 +232,25 @@ export function ligarTelasSeries() {
   });
 }
 export const dadosSeries = () => ({ titulos: titulos.map((t) => ({ ...t, criadoEm: t.criadoEm?.toDate?.().toISOString?.() || null })) });
+
+/* ---------- ponte para o Descobrir ---------- */
+export const ponteSeries = {
+  tmdb, IMG, esc, hojeISO, PLATS, TIPO, nome, euLetra,
+  ctx: () => ctx, titulos: () => titulos,
+  async criar(tipo, id, dados, extra) {
+    const ref = doc(collection(ctx.db, "titulos"));
+    await setDoc(ref, {
+      tmdbId: Number(id), tipo, titulo: dados.titulo, ano: dados.ano, poster: dados.poster, sinopse: dados.sinopse, generos: dados.generos,
+      duracao: dados.duracao, temporadas: dados.temporadas, plataformas: dados.plataformas,
+      quer: extra.quer, visto: !!extra.visto, vistoEm: extra.visto ? hojeISO() : "", notas: {}, criadoEm: serverTimestamp(), autor: ctx.usuario().email
+    });
+    return ref.id;
+  }
+};
+export const plataformasDoTMDB = (pv) => {
+  const plats = new Set();
+  (pv?.results?.BR?.flatrate || []).map((p) => (p.provider_name || "").toLowerCase()).forEach((n) => {
+    if (n.includes("netflix")) plats.add("netflix"); else if (n.includes("prime")) plats.add("prime"); else if (n.includes("disney")) plats.add("disney"); else plats.add("outra");
+  });
+  return [...plats];
+};

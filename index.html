@@ -143,7 +143,8 @@
       <div class="saldo" role="status"><small id="s-sub"></small><strong id="s-total"></strong></div>
     </header>
     <main class="corpo">
-      <button type="button" class="btn amarelo grande" id="s-sortear">Escolher por nós</button>
+      <button type="button" class="btn amarelo grande" id="s-descobrir">Descobrir algo novo</button>
+      <button type="button" class="btn contorno grande" id="s-sortear">Escolher entre os da fila</button>
       <div class="chips" id="s-abas">
         <button type="button" class="chip on" data-aba="fila">Fila</button>
         <button type="button" class="chip" data-aba="dois">Os dois querem</button>
@@ -371,6 +372,24 @@
     <p class="nota" id="ss-info"></p>
     <button type="button" class="btn amarelo grande" id="ss-sortear">Sortear</button>
     <div id="ss-res"></div>
+  </main>
+</section>
+
+<!-- Descobrir: sorteio de títulos novos -->
+<section id="v-descobrir" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="d-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>Descobrir algo novo</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <div id="d-filtros"></div>
+    <p class="nota" id="d-msg" role="status"></p>
+    <button type="button" class="btn amarelo grande" id="d-sortear">Sortear</button>
+    <div id="d-res"></div>
+    <div id="d-disp"></div>
+    <p class="nota peq">Dados de filmes e séries: TMDB. Onde assistir: JustWatch. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
   </main>
 </section>
 
