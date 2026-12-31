@@ -356,3 +356,9 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .linha-v .lk { align-self: flex-start; margin-top: 4px; font-size: 14px; font-weight: 800; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
 .manual { border: 2px dashed var(--linha); border-radius: 16px; padding: 10px 14px; } .manual summary { font-weight: 800; cursor: pointer; min-height: 30px; }
 .dupla { display: flex; gap: 8px; }
+
+/* Despensa */
+.ings { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.ing { border: 1px solid #4a4a4a; background: #000; color: #fff; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.ing.on { background: var(--amarelo); border-color: var(--amarelo); color: var(--preto); }
+.hero .nota { margin: 8px 0 0; }

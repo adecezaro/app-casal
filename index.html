@@ -180,6 +180,17 @@
     </main>
   </div>
 
+  <div id="p-receitas" class="pagina" hidden>
+    <header class="hero compacto">
+      <div class="topo">
+        <button type="button" class="volta" id="r-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1>Despensa</h1>
+      </div>
+      <p class="nota">Marque o que vocês têm em casa. Sal, água, óleo e açúcar já contam como sempre em casa.</p>
+    </header>
+    <main class="corpo cartoes" id="r-lista"></main>
+  </div>
+
   <div id="p-ajustes" class="pagina" hidden>
     <header class="hero compacto">
       <div class="topo">
@@ -448,6 +459,21 @@
   </main>
 </section>
 
+
+<section id="v-dcat" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="dc-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="dc-nome"></h1>
+    </div>
+    <div class="saldo" role="status"><small>Na despensa</small><strong id="dc-cont"></strong></div>
+  </header>
+  <main class="corpo">
+    <div class="busca"><input id="dc-busca" type="search" placeholder="Buscar ou adicionar ingrediente" autocomplete="off" aria-label="Buscar ou adicionar ingrediente"></div>
+    <div class="ings" id="dc-itens"></div>
+    <button type="button" class="btn amarelo grande" id="dc-novo" hidden></button>
+  </main>
+</section>
 
 <section id="v-passeio" class="tela" hidden>
   <header class="hero compacto">

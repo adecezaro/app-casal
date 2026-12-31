@@ -8,6 +8,7 @@ import { firebaseConfig, PESSOAS } from "./firebase-config.js";
 import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } from "./notas.js";
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
 import { iniciarPasseios, pararPasseios, ligarTelasPasseios, desenharMoto, dadosPasseios, novoDeCompartilhamento } from "./passeios.js";
+import { iniciarDespensa, pararDespensa, ligarTelasDespensa, desenharReceitas, dadosDespensa } from "./despensa.js";
 import { iniciarDescobrir, pararDescobrir, ligarTelasDescobrir, dadosDescobrir } from "./descobrir.js";
 import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
@@ -18,7 +19,7 @@ import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosConta
     try { sessionStorage.setItem("fumigas-share", JSON.stringify({ title: q.get("title") || "", text: q.get("text") || "", url: q.get("url") || "" })); } catch {}
     try { history.replaceState(null, "", location.pathname); } catch {}
   } }
-const VERSAO_APP = "3.5";
+const VERSAO_APP = "3.6";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -38,7 +39,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform", "sbusca", "stitulo", "ssorteio", "descobrir", "passeio", "novopasseio"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform", "sbusca", "stitulo", "ssorteio", "descobrir", "passeio", "novopasseio", "dcat"];
 let versaoNova = false; // há versão nova do app esperando; recarrega ao voltar para a tela principal (nunca no meio de uma edição)
 function mostrar(nome) {
   if (versaoNova && nome === "app") { location.reload(); return; }
@@ -138,7 +139,7 @@ $("b-sair").addEventListener("click", async () => {
 
 onAuthStateChanged(auth, async (u) => {
   usuario = u;
-  if (!u) { liberado = false; pararNotas(); pararContas(); pararCofrinhos(); pararSeries(); pararDescobrir(); pararPasseios(); if (!recusado) mostrar("login"); return; }
+  if (!u) { liberado = false; pararNotas(); pararContas(); pararCofrinhos(); pararSeries(); pararDescobrir(); pararPasseios(); pararDespensa(); if (!recusado) mostrar("login"); return; }
   if (!emailPermitido(u)) {
     $("recusado-email").textContent = u.email || "";
     recusado = true;
@@ -158,7 +159,7 @@ const SVG = {
   contas: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6 2.5h12a1.5 1.5 0 0 1 1.5 1.5v17.2l-2.7-1.7-2.4 1.7-2.4-1.7-2.4 1.7-2.4-1.7-2.7 1.7V4A1.5 1.5 0 0 1 6 2.5zM12 6.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM8.6 10.9a.9.9 0 0 0 0 1.8h6.8a.9.9 0 0 0 0-1.8zM12 14.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/></svg>'
 };
 const FUNCOES = [
-  { id: "receitas", nome: "Receitas", sub: "Em breve", icone: '<span class="mk" style="--m:url(icons/chef.png)"></span>' },
+  { id: "receitas", nome: "Receitas", sub: "Carregando…", icone: '<span class="mk" style="--m:url(icons/chef.png)"></span>' },
   { id: "series", nome: "Séries e filmes", sub: "Carregando…", icone: SVG.series },
   { id: "moto", nome: "Passeios de moto", sub: "Carregando…", icone: '<span class="mk" style="--m:url(icons/moto.png)"></span>' },
   { id: "notas", nome: "Anotações", sub: "Carregando…", icone: SVG.notas },
@@ -180,6 +181,7 @@ $("cartoes").addEventListener("click", (e) => {
   if (c.dataset.f === "contas") { ir("contas"); return; }
   if (c.dataset.f === "series") { ir("series"); return; }
   if (c.dataset.f === "moto") { ir("moto"); return; }
+  if (c.dataset.f === "receitas") { ir("receitas"); return; }
   aviso("Essa função chega em breve.");
 });
 
@@ -240,15 +242,17 @@ function ir(pagina) {
   $("p-contas").hidden = pagina !== "contas";
   $("p-series").hidden = pagina !== "series";
   $("p-moto").hidden = pagina !== "moto";
+  $("p-receitas").hidden = pagina !== "receitas";
   $("p-ajustes").hidden = pagina !== "ajustes";
-  document.querySelector(".barra").hidden = ["notas", "contas", "series", "moto"].includes(pagina);
-  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (["notas", "contas", "series", "moto"].includes(pagina) ? "inicio" : pagina)));
+  document.querySelector(".barra").hidden = ["notas", "contas", "series", "moto", "receitas"].includes(pagina);
+  document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("on", a.dataset.ir === (["notas", "contas", "series", "moto", "receitas"].includes(pagina) ? "inicio" : pagina)));
   if (pagina === "inicio") desenharInicio();
   if (pagina === "ajustes") desenharAjustes();
   if (pagina === "notas") desenharNotas();
   if (pagina === "contas") desenharContas();
   if (pagina === "series") desenharSeries();
   if (pagina === "moto") desenharMoto();
+  if (pagina === "receitas") desenharReceitas();
   window.scrollTo(0, 0);
 }
 document.querySelector(".barra").addEventListener("click", (e) => {
@@ -264,6 +268,8 @@ $("c-voltar").addEventListener("click", () => ir("inicio"));
 $("j-voltar").addEventListener("click", () => ir("inicio"));
 $("s-voltar").addEventListener("click", () => ir("inicio"));
 $("pm-voltar").addEventListener("click", () => ir("inicio"));
+$("r-voltar").addEventListener("click", () => ir("inicio"));
+$("dc-voltar").addEventListener("click", () => { mostrar("app"); });
 
 /* ---------- Botão "voltar" do celular ----------
    Cada tela já tem seu botão voltar no topo. O voltar do celular aperta esse mesmo botão,
@@ -271,8 +277,8 @@ $("pm-voltar").addEventListener("click", () => ir("inicio"));
    O Chrome ignora entradas de histórico criadas sem toque do usuário. Por isso o app mantém uma entrada de histórico
    para cada nível de tela (Início, função, tela aberta), criadas só depois de um toque, e acerta a quantidade a cada mudança de tela.
    Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
-const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar", descobrir: "d-voltar", passeio: "pd-voltar", novopasseio: "np-voltar" };
-const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", series: "s-voltar", moto: "pm-voltar", ajustes: "j-voltar" };
+const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar", descobrir: "d-voltar", passeio: "pd-voltar", novopasseio: "np-voltar", dcat: "dc-voltar" };
+const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", series: "s-voltar", moto: "pm-voltar", receitas: "r-voltar", ajustes: "j-voltar" };
 const TELAS_FUNDAS = ["contaform", "metaform", "mov"]; // abrem de dentro de outra tela
 function botaoVoltarAtual() {
   for (const [t, b] of Object.entries(VOLTAR_DA_TELA)) if (!$("v-" + t).hidden) return $(b);
@@ -309,12 +315,13 @@ window.addEventListener("popstate", () => {
   podeSair = true; setTimeout(() => (podeSair = false), 2500);
   aviso("Toque em voltar de novo para sair.");
 });
-$("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos(), ...dadosSeries(), ...dadosDescobrir(), ...dadosPasseios() }));
+$("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos(), ...dadosSeries(), ...dadosDescobrir(), ...dadosPasseios(), ...dadosDespensa() }));
 ligarTelaContas();
 ligarTelasCofrinhos();
 ligarTelasSeries();
 ligarTelasDescobrir();
 ligarTelasPasseios();
+ligarTelasDespensa();
 ligarTelaNotas();
 
 function entrarNoApp() {
@@ -335,6 +342,11 @@ function entrarNoApp() {
   iniciarPasseios({
     db, pessoas: PESSOAS, aviso, usuario: () => usuario,
     resumo: (t) => { FUNCOES.find((f) => f.id === "moto").sub = t; if (!$("p-inicio").hidden) desenharInicio(); },
+    mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
+  });
+  iniciarDespensa({
+    db, pessoas: PESSOAS, aviso, usuario: () => usuario,
+    resumo: (t) => { FUNCOES.find((f) => f.id === "receitas").sub = t; if (!$("p-inicio").hidden) desenharInicio(); },
     mostrar: (t) => mostrar(t), voltar: () => { mostrar("app"); }
   });
   iniciarDescobrir();
