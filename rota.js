@@ -54,10 +54,14 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const nomeLugar = (j) => { const a = j?.address || {}; return a.city || a.town || a.village || a.municipality || a.county || ""; };
 
 // Acha o destino, traça a rota por estrada, estima o tempo de moto e sugere as paradas (cidade perto do ponto).
-export async function calcularRota(texto) {
-  const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(texto)}`);
-  if (!g.length) throw new Error("nao-achei");
-  const dest = { lat: Number(g[0].lat), lon: Number(g[0].lon) };
+export async function calcularRota(alvo) { // alvo: texto do lugar, ou { lat, lon } quando veio de um link do Google
+  let dest;
+  if (alvo && typeof alvo === "object") dest = { lat: Number(alvo.lat), lon: Number(alvo.lon) };
+  else {
+    const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(alvo)}`);
+    if (!g.length) throw new Error("nao-achei");
+    dest = { lat: Number(g[0].lat), lon: Number(g[0].lon) };
+  }
   const r = await json(`https://router.project-osrm.org/route/v1/driving/${ORIGEM.lon},${ORIGEM.lat};${dest.lon},${dest.lat}?overview=full&geometries=geojson`);
   const rota = r.routes?.[0]; if (!rota) throw new Error("sem-rota");
   const km = Math.round(rota.distance / 1000);
@@ -78,9 +82,10 @@ const FLORIPA = "Florianópolis, SC";
 const lugarParada = (p) => p.lat != null && p.lon != null ? `${p.lat},${p.lon}` : (p.busca || `${p.nome}, SC`);
 export const paradasCircuito = ["Alfredo Wagner, SC", "Urubici, SC", "Bom Jardim da Serra, SC", "Tubarão, SC"];
 
+const destinoTexto = (d) => (d.lat != null && d.lon != null ? `${d.lat},${d.lon}` : d.dest);
 // Rota completa, sem origem: o Maps parte da posição atual do celular.
 export function linkGoogleRota(d) {
-  const destino = d.circuito ? FLORIPA : d.dest;
+  const destino = d.circuito ? FLORIPA : destinoTexto(d);
   const pts = d.circuito ? paradasCircuito : obrigatorias(d).map(lugarParada);
   const wp = pts.slice(0, 9);
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}${wp.length ? `&waypoints=${encodeURIComponent(wp.join("|"))}` : ""}&travelmode=driving`;
@@ -92,4 +97,31 @@ export const linkWaze = (alvo) => {
   return `https://waze.com/ul?q=${encodeURIComponent(texto)}&navigate=yes`;
 };
 // Destino final no Waze (circuito: a 1ª parada).
-export const linkWazeDestino = (d) => linkWaze(d.circuito ? (obrigatorias(d)[0] || d.dest) : d.dest);
+export const linkWazeDestino = (d) => linkWaze(d.circuito ? (obrigatorias(d)[0] || d.dest) : (d.lat != null && d.lon != null ? d : d.dest));
+export { destinoTexto };
+
+/* ---------- ler um link do Google Maps ---------- */
+// Entende links completos (google.com/maps/place/Nome/@lat,lon ... !3dlat!4dlon, ?q=, /maps/search/Nome).
+// Links curtos (maps.app.goo.gl) não dá para abrir de dentro do app: o navegador bloqueia.
+const ehCoord = (s) => /^\s*-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/.test(s);
+const dec = (s) => { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch { return s.replace(/\+/g, " "); } };
+export function lerLinkGoogle(texto) {
+  const m = String(texto || "").match(/https?:\/\/[^\s]+/);
+  if (!m) return { erro: "sem-link" };
+  let u; try { u = new URL(m[0]); } catch { return { erro: "sem-link" }; }
+  const h = u.hostname.replace(/^www\./, "");
+  if (h === "maps.app.goo.gl" || h === "goo.gl" || h === "g.co") return { erro: "curto" };
+  if (!/(^|\.)google\.[a-z.]+$/.test(h)) return { erro: "nao-google" };
+  const tudo = u.pathname + u.search + u.hash;
+  let nome = "", lat = null, lon = null;
+  const pin = tudo.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/), meio = tudo.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  const alvo = pin || meio; if (alvo) { lat = Number(alvo[1]); lon = Number(alvo[2]); }
+  const seg = u.pathname.match(/\/maps\/(?:place|search)\/([^/]+)/);
+  if (seg) nome = dec(seg[1]);
+  const q = u.searchParams.get("q") || u.searchParams.get("query") || u.searchParams.get("destination") || "";
+  if (!nome && q) nome = dec(q);
+  if (ehCoord(nome)) { const [a, b] = nome.split(","); lat = Number(a); lon = Number(b); nome = ""; }
+  if (lat == null && !nome) return { erro: "sem-lugar" };
+  if (lat != null && (Math.abs(lat) > 90 || Math.abs(lon) > 180)) return { erro: "sem-lugar" };
+  return { nome: nome.trim(), lat, lon };
+}

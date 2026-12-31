@@ -12,7 +12,7 @@ import { iniciarDescobrir, pararDescobrir, ligarTelasDescobrir, dadosDescobrir }
 import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "3.0";
+const VERSAO_APP = "3.1";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
