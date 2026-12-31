@@ -12,7 +12,7 @@ import { iniciarDescobrir, pararDescobrir, ligarTelasDescobrir, dadosDescobrir }
 import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.8";
+const VERSAO_APP = "2.9";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -32,7 +32,7 @@ const temaSalvo = () => { try { return localStorage.getItem("tema") || "escuro";
 aplicarTema(temaSalvo());
 
 /* ---------- Telas ---------- */
-const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform", "sbusca", "stitulo", "ssorteio", "descobrir", "passeio"];
+const TELAS = ["carregando", "login", "recusado", "trava", "app", "nota", "gasto", "meta", "metaform", "mov", "acerto", "conta", "contaform", "sbusca", "stitulo", "ssorteio", "descobrir", "passeio", "novopasseio"];
 let versaoNova = false; // há versão nova do app esperando; recarrega ao voltar para a tela principal (nunca no meio de uma edição)
 function mostrar(nome) {
   if (versaoNova && nome === "app") { location.reload(); return; }
@@ -265,7 +265,7 @@ $("pm-voltar").addEventListener("click", () => ir("inicio"));
    O Chrome ignora entradas de histórico criadas sem toque do usuário. Por isso o app mantém uma entrada de histórico
    para cada nível de tela (Início, função, tela aberta), criadas só depois de um toque, e acerta a quantidade a cada mudança de tela.
    Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
-const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar", descobrir: "d-voltar", passeio: "pd-voltar" };
+const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar", descobrir: "d-voltar", passeio: "pd-voltar", novopasseio: "np-voltar" };
 const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", series: "s-voltar", moto: "pm-voltar", ajustes: "j-voltar" };
 const TELAS_FUNDAS = ["contaform", "metaform", "mov"]; // abrem de dentro de outra tela
 function botaoVoltarAtual() {

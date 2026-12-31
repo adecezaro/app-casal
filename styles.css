@@ -341,3 +341,18 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .tc .capa.pk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: var(--amarelo); color: var(--preto); width: 56px; height: 64px; }
 .tc .capa.pk b { font-size: 20px; line-height: 22px; } .tc .capa.pk i { font-style: normal; font-size: 12px; font-weight: 800; }
 a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 14px 0 6px; }
+
+/* passeios: tempo e paradas */
+.caixa.viagem { padding: 14px 16px; }
+.resumo-v { margin: 0 0 6px; font-size: 16px; line-height: 22px; } .resumo-v small { display: block; margin-top: 4px; font-size: 13px; color: var(--mudo); font-weight: 700; }
+.linha-v { list-style: none; margin: 10px 0 0; padding: 0 0 0 18px; border-left: 4px solid var(--amarelo); display: flex; flex-direction: column; gap: 2px; }
+.linha-v li { position: relative; }
+.linha-v .pt { padding: 6px 0 8px; display: flex; flex-direction: column; gap: 2px; }
+.linha-v .pt::before { content: ""; position: absolute; left: -29px; top: 10px; width: 14px; height: 14px; border-radius: 50%; background: var(--amarelo); border: 3px solid var(--cartao); box-shadow: 0 0 0 2px var(--amarelo); }
+.linha-v .pt.opc::before { background: var(--cartao); }
+.linha-v .pt.ini::before, .linha-v .pt.fim::before { background: var(--tinta); box-shadow: 0 0 0 2px var(--tinta); }
+.linha-v .pt b { font-size: 16px; } .linha-v .pt small { font-size: 13px; color: var(--mudo); font-weight: 700; }
+.linha-v .leg { font-size: 13px; font-weight: 800; color: var(--mudo); padding: 2px 0; }
+.linha-v .lk { align-self: flex-start; margin-top: 4px; font-size: 14px; font-weight: 800; color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
+.manual { border: 2px dashed var(--linha); border-radius: 16px; padding: 10px 14px; } .manual summary { font-weight: 800; cursor: pointer; min-height: 30px; }
+.dupla { display: flex; gap: 8px; }

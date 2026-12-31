@@ -168,6 +168,7 @@
     </header>
     <main class="corpo">
       <button type="button" class="btn amarelo grande" id="pm-sortear">Sortear um passeio</button>
+      <button type="button" class="btn contorno grande" id="pm-novo">Adicionar um destino</button>
       <div class="chips" id="pm-abas">
         <button type="button" class="chip on" data-aba="ir">Para ir</button>
         <button type="button" class="chip" data-aba="dois">Os dois querem</button>
@@ -415,6 +416,35 @@
 </section>
 
 <!-- Passeios de moto: detalhe -->
+<!-- Passeios: novo destino -->
+<section id="v-novopasseio" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="np-voltar" aria-label="Voltar sem salvar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>Novo destino</h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <label class="rotulo" for="np-nome">Cidade ou lugar (com o estado)</label>
+    <input id="np-nome" class="campo" type="text" maxlength="60" placeholder="Ex.: Treviso, SC" autocomplete="off">
+    <button type="button" class="btn amarelo grande" id="np-calcular">Calcular rota e paradas</button>
+    <div id="np-res"></div>
+    <details id="np-manual" class="manual"><summary>Informar km e tempo na mão</summary>
+      <label class="rotulo" for="np-km">Distância por estrada (km)</label>
+      <input id="np-km" class="campo" type="text" inputmode="numeric" placeholder="Ex.: 180" autocomplete="off">
+      <label class="rotulo">Tempo de moto</label>
+      <div class="dupla"><input id="np-h" class="campo" type="text" inputmode="numeric" placeholder="Horas" autocomplete="off"><input id="np-m" class="campo" type="text" inputmode="numeric" placeholder="Minutos" autocomplete="off"></div>
+    </details>
+    <label class="rotulo">Tipo de lugar</label>
+    <div class="chips quebra" id="np-amb"></div>
+    <label class="rotulo" for="np-txt">Observação (opcional)</label>
+    <textarea id="np-txt" class="campo area" maxlength="400" rows="3" placeholder="Ex.: indicação, o que ver, onde comer…"></textarea>
+    <p id="np-erro" class="erro" role="alert" hidden></p>
+    <button type="button" class="btn amarelo grande" id="np-salvar">Adicionar aos passeios</button>
+  </main>
+</section>
+
+
 <section id="v-passeio" class="tela" hidden>
   <header class="hero compacto">
     <div class="topo">
@@ -425,10 +455,12 @@
   <main class="corpo">
     <div class="meta-t" id="pd-meta"></div>
     <p class="sinopse" id="pd-txt"></p>
+    <div id="pd-viagem"></div>
     <a class="btn contorno grande" id="pd-rota" target="_blank" rel="noopener noreferrer">Ver rota no Google Maps</a>
     <div id="pd-quem-bloco"><h2 class="sec">Quem quer ir</h2><div class="quem-t" id="pd-quem"></div></div>
     <div id="pd-notas-bloco" hidden><h2 class="sec">Notas do passeio</h2><div class="caixa" id="pd-notas"></div></div>
     <button type="button" class="btn amarelo grande" id="pd-feito">Já fomos aqui</button>
+    <button type="button" class="btn contorno grande" id="pd-excluir" hidden>Excluir este destino</button>
   </main>
 </section>
 
