@@ -137,7 +137,7 @@ function htmlViagem(d) {
     ant = p.min;
   }
   h += `<li class="leg">${fmtT(tr[i])} de moto${n ? "" : " no total"}</li><li class="pt fim"><b>Chegada</b><small>${esc(d.nome)}${d.custom ? "" : ""} · km ${d.km}</small></li></ol>`;
-  h += `<a class="btn amarelo grande" href="${esc(linkGoogleRota(d))}" target="_blank" rel="noopener noreferrer">Seguir no Google Maps</a><a class="btn contorno grande" href="${esc(linkWazeDestino(d))}" target="_blank" rel="noopener noreferrer">Seguir no Waze${d.circuito ? " (até a 1ª parada)" : ""}</a><p class="nota peq">O Waze aceita um destino por vez: vá de parada em parada, tocando no próximo link a cada trecho. O Google Maps leva a rota inteira de uma vez.</p>`;
+  h += `<a class="btn amarelo grande" href="${esc(linkGoogleRota(d))}" target="_blank" rel="noopener noreferrer">Seguir no Google Maps</a><a class="btn contorno grande" href="${esc(linkWazeDestino(d))}" target="_blank" rel="noopener noreferrer">Seguir no Waze${d.circuito ? " (até a 1ª parada)" : ""}</a><p class="nota peq">O Waze aceita um destino por vez: vá de parada em parada, tocando no próximo link a cada trecho. O Google Maps leva a rota inteira de uma vez.</p>${d.linkLugar ? `<a class="btn contorno grande" href="${esc(d.linkLugar)}" target="_blank" rel="noopener noreferrer">Abrir o lugar no Google Maps</a>` : ""}`;
   if (!n) h += `<p class="nota peq">O trecho todo tem menos de 2 h: não precisa de parada obrigatória. Pare quando o corpo pedir.</p>`;
   h += `<p class="nota peq">${d.custom ? "Tempo e paradas calculados pela rota e podem variar. " : "Km e tempos aproximados (estimativa pela rota). "}Para os postos de verdade, toque em "Ver postos perto".</p></div>`;
   return h;
@@ -237,8 +237,15 @@ export async function novoDeCompartilhamento(dados) {
   $("np-res").innerHTML = '<p class="nota">Lendo o que você compartilhou…</p>';
   try { pontoLink = r.mapa ? { lat: Number(r.mapa.lat.toFixed(5)), lon: Number(r.mapa.lon.toFixed(5)) } : await acharLugar(r.nome, r.endereco); }
   catch { pontoLink = null; }
+  if (!pontoLink && !r.endereco) { // só o nome: sem a cidade o mapa não acha; pede a cidade
+    $("np-res").innerHTML = "";
+    erroNovo(`Achei o nome “${r.nome}”, mas não o lugar no mapa. Acrescente a cidade depois do nome (ex.: ${r.nome}, Bombinhas, SC) e toque em “Calcular rota e paradas”.`);
+    $("np-nome").value = r.nome + ", "; $("np-nome").focus();
+    return;
+  }
   await calcularNovo();
 }
+const linkDoLugar = () => { const v = ($("np-link").value.match(/https?:\/\/[^\s]+/) || [""])[0]; return /^https:\/\/(maps\.app\.goo\.gl|share\.google|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps)/.test(v) ? v.slice(0, 300) : ""; };
 async function salvarNovo() {
   const nome = $("np-nome").value.trim(); erroNovo("");
   if (nome.length < 3) { erroNovo("Digite o nome do destino."); return; }
@@ -248,7 +255,7 @@ async function salvarNovo() {
   if (km > 0 && min > 0) r = { km: Math.round(km), min: Math.round(min / 5) * 5 || 5, paradas: paradasPorTempo(Math.round(km), Math.round(min / 5) * 5 || 5), manual: true };
   if (!r) { erroNovo("Toque em “Calcular rota e paradas” ou informe o km e o tempo."); return; }
   const id = `${slug(nome)}-${Date.now().toString(36).slice(-4)}`;
-  const doc_ = { nome, dest: destTexto || nome, km: r.km, min: r.min, paradas: JSON.parse(JSON.stringify(r.paradas)), amb: [...ambNovo], ...(((pontoLink || pontoCalc) && (pontoLink || pontoCalc).preciso !== false) ? { lat: (pontoLink || pontoCalc).lat, lon: (pontoLink || pontoCalc).lon } : {}), txt: $("np-txt").value.trim().slice(0, 400), criadoEm: Date.now(), autor: euLetra() };
+  const doc_ = { nome, dest: (destTexto && destTexto.includes(",")) ? destTexto : nome, km: r.km, min: r.min, paradas: JSON.parse(JSON.stringify(r.paradas)), amb: [...ambNovo], ...(linkDoLugar() ? { linkLugar: linkDoLugar() } : {}), ...(((pontoLink || pontoCalc) && (pontoLink || pontoCalc).preciso !== false) ? { lat: (pontoLink || pontoCalc).lat, lon: (pontoLink || pontoCalc).lon } : {}), txt: $("np-txt").value.trim().slice(0, 400), criadoEm: Date.now(), autor: euLetra() };
   $("np-salvar").disabled = true;
   try { await setDoc(doc(ctx.db, "destinos", id), doc_); ctx.aviso("Destino adicionado."); aba = "ir"; ctx.voltar(); abrirPasseio(id); }
   catch { erroNovo("Não consegui salvar agora. Tente de novo."); $("np-salvar").disabled = false; }

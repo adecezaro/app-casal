@@ -152,13 +152,13 @@ export async function acharLugar(nome, endereco) {
   if (nome && regiao) tentativas.push([`${nome}, ${regiao}`, true]);
   if (rua && num && regiao) tentativas.push([`${num} ${rua}, ${regiao}`, true]);
   if (rua && regiao) tentativas.push([`${rua}, ${regiao}`, true]);
-  if (!regiao && nome) tentativas.push([`${nome}, Brasil`, true]);
+  if (!regiao && nome) { tentativas.push([nome, true, "&viewbox=-53.9,-25.9,-48.3,-29.4&bounded=1"]); tentativas.push([`${nome}, Brasil`, true]); } // 1º só dentro de Santa Catarina
   if (regiao) tentativas.push([regiao, false]);
   for (let i = 0; i < tentativas.length; i++) {
-    const [q, preciso] = tentativas[i];
+    const [q, preciso, extra = ""] = tentativas[i];
     try {
       if (i) await pausa(1100);
-      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`, 9000);
+      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR${extra}&q=${encodeURIComponent(q)}`, 9000);
       if (g.length && (!preciso || Number(g[0].place_rank || 30) >= 16)) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso };
     } catch { /* tenta a próxima */ }
   }
