@@ -7,12 +7,18 @@ import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10
 import { firebaseConfig, PESSOAS } from "./firebase-config.js";
 import { iniciarNotas, pararNotas, ligarTelaNotas, baixarCopia, desenharNotas } from "./notas.js";
 import { iniciarCofrinhos, pararCofrinhos, ligarTelasCofrinhos, dadosCofrinhos } from "./cofrinhos.js";
-import { iniciarPasseios, pararPasseios, ligarTelasPasseios, desenharMoto, dadosPasseios } from "./passeios.js";
+import { iniciarPasseios, pararPasseios, ligarTelasPasseios, desenharMoto, dadosPasseios, novoDeCompartilhamento } from "./passeios.js";
 import { iniciarDescobrir, pararDescobrir, ligarTelasDescobrir, dadosDescobrir } from "./descobrir.js";
 import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "3.1";
+// Compartilhar > Fumigas (Android): guarda o que chegou e limpa o endereço; o app usa depois do login e da trava.
+{ const q = new URLSearchParams(location.search);
+  if (q.has("title") || q.has("text") || q.has("url")) {
+    try { sessionStorage.setItem("fumigas-share", JSON.stringify({ title: q.get("title") || "", text: q.get("text") || "", url: q.get("url") || "" })); } catch {}
+    try { history.replaceState(null, "", location.pathname); } catch {}
+  } }
+const VERSAO_APP = "3.2";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -341,6 +347,9 @@ function entrarNoApp() {
   desenharInicio();
   ir("inicio");
   mostrar("app");
+  let pendente = null;
+  try { pendente = JSON.parse(sessionStorage.getItem("fumigas-share") || "null"); sessionStorage.removeItem("fumigas-share"); } catch {}
+  if (pendente) setTimeout(() => { ir("moto"); novoDeCompartilhamento(pendente); }, 50);
 }
 
 /* ---------- Instalação no celular (cache dos arquivos do app) ---------- */

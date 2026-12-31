@@ -125,3 +125,42 @@ export function lerLinkGoogle(texto) {
   if (lat != null && (Math.abs(lat) > 90 || Math.abs(lon) > 180)) return { erro: "sem-lugar" };
   return { nome: nome.trim(), lat, lon };
 }
+
+/* ---------- receber um compartilhamento do Google (Android: Compartilhar > Fumigas) ---------- */
+// O Google envia o nome do lugar, o endereço e um link curto. O link o app não abre; o nome e o endereço, sim.
+export function lerCompartilhado({ title = "", text = "", url = "" }) {
+  const tudo = [title, text, url].filter(Boolean).join("\n");
+  const urls = tudo.match(/https?:\/\/[^\s]+/g) || [];
+  const mapa = urls.map(lerLinkGoogle).find((x) => !x.erro);
+  const linhas = [...new Set(tudo.replace(/https?:\/\/[^\s]+/g, "\n").split(/\n+/).map((s) => s.trim()).filter(Boolean))];
+  const nome = ((mapa && mapa.nome) || linhas[0] || "").slice(0, 60);
+  const endereco = linhas.filter((l) => l !== nome).join(", ").replace(/,\s*Brasil$/i, "");
+  return { nome, endereco, mapa: mapa && mapa.lat != null ? mapa : null, urlOriginal: urls[0] || "" };
+}
+const ABREV = [[/\bR\.\s/g, "Rua "], [/\bAv\.\s/g, "Avenida "], [/\bRod\.\s/g, "Rodovia "], [/\bEst\.\s/g, "Estrada "], [/\bTv\.\s/g, "Travessa "], [/\bAl\.\s/g, "Alameda "], [/\bPç\.\s/g, "Praça "]];
+const quebrarEndereco = (end) => {
+  let e = ABREV.reduce((s, [a, b]) => s.replace(a, b), end || "").replace(/,?\s*\d{5}-?\d{3}/, "");
+  const ufs = [...e.matchAll(/([^,]+?)\s+-\s+([A-Z]{2})\b/g)], u = ufs[ufs.length - 1];
+  const rua = (e.split(",")[0] || "").replace(/\s+-\s+.*/, "").trim();
+  const num = (e.match(/,\s*(\d+)\b/) || [])[1] || "";
+  return { rua, num, cidade: u ? u[1].trim() : "", uf: u ? u[2] : "" };
+};
+// Procura o ponto no mapa, do mais preciso (nome + cidade, rua + número) até a cidade. "preciso" = achou rua ou lugar, não só a cidade.
+export async function acharLugar(nome, endereco) {
+  const { rua, num, cidade, uf } = quebrarEndereco(endereco), regiao = [cidade, uf].filter(Boolean).join(", ");
+  const tentativas = [];
+  if (nome && regiao) tentativas.push([`${nome}, ${regiao}`, true]);
+  if (rua && num && regiao) tentativas.push([`${num} ${rua}, ${regiao}`, true]);
+  if (rua && regiao) tentativas.push([`${rua}, ${regiao}`, true]);
+  if (!regiao && nome) tentativas.push([`${nome}, Brasil`, true]);
+  if (regiao) tentativas.push([regiao, false]);
+  for (let i = 0; i < tentativas.length; i++) {
+    const [q, preciso] = tentativas[i];
+    try {
+      if (i) await pausa(1100);
+      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(q)}`, 9000);
+      if (g.length && (!preciso || Number(g[0].place_rank || 30) >= 16)) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso };
+    } catch { /* tenta a próxima */ }
+  }
+  throw new Error("nao-achei");
+}

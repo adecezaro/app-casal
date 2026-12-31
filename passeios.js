@@ -1,13 +1,13 @@
 // Passeios de moto saindo de Florianópolis: catálogo fixo (escrito pelo Eduardo) + marcações do casal na coleção "passeios".
 // Distâncias: km por estrada a partir de Florianópolis, conferidas em sites de rota (ver "fonte" de cada destino na conversa). Regra do casal: até 200 km = bate e volta; acima = bate e fica.
 import { collection, doc, onSnapshot, setDoc, deleteDoc, query } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { fmtT, PAUSA, PARADA_MAX, obrigatorias, trechos, linkPostos, linkGoogleRota, linkWaze, linkWazeDestino, destinoTexto, paradasPorTempo, calcularRota, lerLinkGoogle } from "./rota.js";
+import { fmtT, PAUSA, PARADA_MAX, obrigatorias, trechos, linkPostos, linkGoogleRota, linkWaze, linkWazeDestino, destinoTexto, paradasPorTempo, calcularRota, lerLinkGoogle, lerCompartilhado, acharLugar } from "./rota.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
-const AMB = { serra: "Serra", litoral: "Litoral", colonia: "Colônia e cidade pequena", natureza: "Cachoeira e natureza" };
+const AMB = { serra: "Serra", litoral: "Litoral", colonia: "Colônia e cidade pequena", natureza: "Cachoeira e natureza", comida: "Comer e beber" };
 // km = por estrada desde Florianópolis. dest = texto para abrir a rota no Google Maps.
 export const CATALOGO = [
   { id: "santo-amaro", nome: "Santo Amaro da Imperatriz", km: 34, min: 45, paradas: [], amb: ["natureza", "serra"], dest: "Santo Amaro da Imperatriz, SC",
@@ -185,10 +185,10 @@ export function ligarTelasPasseios() {
   $("pd-feito").addEventListener("click", () => gravar((s) => (s.feito ? { ...s, feito: false, feitoEm: "" } : { ...s, feito: true, feitoEm: hojeISO() })));
 }
 /* ---------- novo destino ---------- */
-let calc = null, ambNovo = new Set(), tocouExcluir = 0, pontoLink = null;
+let calc = null, ambNovo = new Set(), tocouExcluir = 0, pontoLink = null, destTexto = "";
 const slug = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "destino";
 function abrirNovo() {
-  calc = null; ambNovo = new Set(); pontoLink = null;
+  calc = null; ambNovo = new Set(); pontoLink = null; destTexto = "";
   ["np-link", "np-nome", "np-txt", "np-km", "np-h", "np-m"].forEach((i) => ($(i).value = ""));
   $("np-res").innerHTML = ""; $("np-erro").hidden = true; $("np-manual").open = false; $("np-calcular").disabled = false; $("np-salvar").disabled = false;
   desenharAmbNovo(); ctx.mostrar("novopasseio");
@@ -203,7 +203,7 @@ async function calcularNovo() {
   const t = $("np-nome").value.trim(); erroNovo("");
   if (t.length < 3) { erroNovo("Digite a cidade e o estado, por exemplo: Treviso, SC."); return; }
   $("np-calcular").disabled = true; $("np-res").innerHTML = '<p class="nota">Calculando a rota e as paradas… pode levar alguns segundos.</p>';
-  try { calc = await calcularRota(pontoLink || (/,/.test(t) ? t : t + ", Brasil")); previa(calc); }
+  try { calc = await calcularRota(pontoLink || (/,/.test(t) ? t : t + ", Brasil")); previa(calc); if (pontoLink && pontoLink.preciso === false) $("np-res").insertAdjacentHTML("beforeend", '<p class="nota peq">Achei só a região do lugar: km e tempo valem até lá. No Maps e no Waze o app usa o endereço escrito.</p>'); }
   catch (e) {
     calc = null; $("np-res").innerHTML = "";
     erroNovo(e.message === "nao-achei" ? "Não achei esse lugar. Confira o nome e coloque o estado (ex.: Treviso, SC), ou informe o km e o tempo abaixo." : "Não consegui calcular a rota agora. Informe o km e o tempo abaixo (veja no Google Maps) que eu monto as paradas.");
@@ -212,7 +212,7 @@ async function calcularNovo() {
   $("np-calcular").disabled = false;
 }
 async function lerLinkNovo() {
-  erroNovo(""); pontoLink = null; calc = null; $("np-res").innerHTML = "";
+  erroNovo(""); pontoLink = null; destTexto = ""; calc = null; $("np-res").innerHTML = "";
   const r = lerLinkGoogle($("np-link").value);
   if (r.erro) {
     erroNovo({ "sem-link": "Cole aqui o link do Google Maps do lugar.", curto: "Esse é um link curto do Google (maps.app.goo.gl) e o app não consegue abri-lo. Abra o lugar no Maps pelo navegador e copie o link da barra de endereço, ou digite o nome abaixo. Se preferir, me mande o link na conversa que eu cadastro.", "nao-google": "Esse link não é do Google Maps.", "sem-lugar": "Não achei um lugar nesse link. Tente o link de um ponto marcado no mapa." }[r.erro]);
@@ -224,6 +224,19 @@ async function lerLinkNovo() {
   ctx.aviso(pontoLink ? "Lugar encontrado no link." : "Nome encontrado no link.");
   await calcularNovo();
 }
+// Chamado quando o casal usa Compartilhar > Fumigas no celular.
+export async function novoDeCompartilhamento(dados) {
+  abrirNovo();
+  const r = lerCompartilhado(dados);
+  if (!r.nome && !r.mapa) { erroNovo("O compartilhamento veio sem nome nem endereço. Digite o nome do lugar e toque em “Calcular rota e paradas”."); return; }
+  if (r.urlOriginal) $("np-link").value = r.urlOriginal;
+  $("np-nome").value = r.nome;
+  destTexto = [r.nome, r.endereco].filter(Boolean).join(", ").slice(0, 200);
+  $("np-res").innerHTML = '<p class="nota">Lendo o que você compartilhou…</p>';
+  try { pontoLink = r.mapa ? { lat: Number(r.mapa.lat.toFixed(5)), lon: Number(r.mapa.lon.toFixed(5)) } : await acharLugar(r.nome, r.endereco); }
+  catch { pontoLink = null; }
+  await calcularNovo();
+}
 async function salvarNovo() {
   const nome = $("np-nome").value.trim(); erroNovo("");
   if (nome.length < 3) { erroNovo("Digite o nome do destino."); return; }
@@ -233,7 +246,7 @@ async function salvarNovo() {
   if (km > 0 && min > 0) r = { km: Math.round(km), min: Math.round(min / 5) * 5 || 5, paradas: paradasPorTempo(Math.round(km), Math.round(min / 5) * 5 || 5), manual: true };
   if (!r) { erroNovo("Toque em “Calcular rota e paradas” ou informe o km e o tempo."); return; }
   const id = `${slug(nome)}-${Date.now().toString(36).slice(-4)}`;
-  const doc_ = { nome, dest: nome, km: r.km, min: r.min, paradas: JSON.parse(JSON.stringify(r.paradas)), amb: [...ambNovo], ...(pontoLink ? { lat: pontoLink.lat, lon: pontoLink.lon } : {}), txt: $("np-txt").value.trim().slice(0, 400), criadoEm: Date.now(), autor: euLetra() };
+  const doc_ = { nome, dest: destTexto || nome, km: r.km, min: r.min, paradas: JSON.parse(JSON.stringify(r.paradas)), amb: [...ambNovo], ...(pontoLink && pontoLink.preciso !== false ? { lat: pontoLink.lat, lon: pontoLink.lon } : {}), txt: $("np-txt").value.trim().slice(0, 400), criadoEm: Date.now(), autor: euLetra() };
   $("np-salvar").disabled = true;
   try { await setDoc(doc(ctx.db, "destinos", id), doc_); ctx.aviso("Destino adicionado."); aba = "ir"; ctx.voltar(); abrirPasseio(id); }
   catch { erroNovo("Não consegui salvar agora. Tente de novo."); $("np-salvar").disabled = false; }
