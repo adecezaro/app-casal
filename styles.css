@@ -362,3 +362,13 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .ing { border: 1px solid #4a4a4a; background: #000; color: #fff; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
 .ing.on { background: var(--amarelo); border-color: var(--amarelo); color: var(--preto); }
 .hero .nota { margin: 8px 0 0; }
+
+.linha-ing { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--linha); }
+.linha-ing .mk-i { width: 28px; height: 28px; border-radius: 50%; background: var(--amarelo); color: var(--preto); display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+.linha-ing.falta .mk-i { background: var(--coral, #FF6B5A); color: #fff; }
+.linha-ing .tx b { display: block; }
+.linha-ing .tx small { color: var(--mudo); }
+.passos { padding-left: 22px; line-height: 1.6; }
+.ing.compra small { opacity: .7; font-weight: 500; }
+#r-compras .busca { margin: 4px 0 8px; }
+#r-compras .busca input { color: #fff; }

@@ -4,14 +4,14 @@ import { collection, doc, onSnapshot, setDoc, query, serverTimestamp } from "htt
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const slug = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const slug = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+export const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export const SEMPRE = ["Sal", "Água", "Óleo", "Açúcar"];
 const ic = (d) => `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const CATEGORIAS = [
   { id: "horti", nome: "Hortifruti", icone: ic('<path d="M7 9c-3 3-3 8 0 11 3 2 7-2 9-6-2-3-6-6-9-5z"/><path d="M14 8c1-2 1-4 1-5"/><path d="M14 8c2-1 4-1 6-1"/>'),
-    itens: ["Cebola", "Alho", "Tomate", "Batata", "Cenoura", "Limão", "Alface", "Banana", "Abobrinha", "Pimentão", "Brócolis", "Couve", "Milho", "Mandioca", "Abóbora", "Maçã", "Laranja", "Cheiro-verde"] },
+    itens: ["Cebola", "Alho", "Tomate", "Batata", "Cenoura", "Limão", "Alface", "Banana", "Abobrinha", "Alho-poró", "Pimentão", "Brócolis", "Couve", "Milho", "Mandioca", "Abóbora", "Maçã", "Laranja", "Cheiro-verde"] },
   { id: "carnes", nome: "Carnes e ovos", icone: ic('<path d="M15 3c4 0 6 3 6 6s-3 6-6 6l-3-1-5 5a2.5 2.5 0 1 1-3-3l5-5-1-3c0-3 3-5 7-5z"/>'),
     itens: ["Ovos", "Frango", "Carne moída", "Bacon", "Linguiça", "Bife", "Presunto", "Peixe", "Camarão", "Salsicha"] },
   { id: "lat", nome: "Laticínios", icone: ic('<path d="M8 3h8l1 4v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V7z"/><path d="M7 7h10"/><path d="M7 13h10"/>'),
@@ -24,6 +24,13 @@ export const CATEGORIAS = [
 
 let ctx = null, unsub = null, docs = new Map(), catAberta = null;
 export const sabe = (nome) => SEMPRE.some((s) => semAcento(s) === semAcento(nome)) || docs.get(slug(nome))?.tem === true;
+export function guardarNaDespensa(nome) { // usado pela lista de compras: o comprado vai para a despensa
+  const id = slug(nome), antes = docs.get(id);
+  const cat = antes?.cat || (CATEGORIAS.find((c) => c.itens.some((i) => slug(i) === id)) || {}).id || "merc";
+  const custom = antes?.custom === true || !CATEGORIAS.some((c) => c.itens.some((i) => slug(i) === id));
+  const nomeFinal = antes?.nome || CATEGORIAS.flatMap((c) => c.itens).find((i) => slug(i) === id) || nome;
+  return marcar(nomeFinal, true, cat, custom);
+}
 export const marcados = () => [...docs.values()].filter((d) => d.tem).map((d) => d.nome);
 
 function itensDaCategoria(cat) {
@@ -38,9 +45,8 @@ export function iniciarDespensa(c) {
   ctx = c; pararDespensa();
   unsub = onSnapshot(query(collection(ctx.db, "despensa")), (snap) => {
     docs = new Map(snap.docs.map((d) => [d.id, d.data()]));
-    const total = marcados().length;
-    ctx.resumo(total === 0 ? "Despensa vazia" : total === 1 ? "1 ingrediente na despensa" : `${total} ingredientes na despensa`);
     if (!$("p-receitas").hidden) desenharReceitas();
+    if (ctx.mudou) ctx.mudou();
     if (!$("v-dcat").hidden) desenharCategoria();
   }, () => ctx.aviso("Não consegui ler a despensa."));
 }
@@ -79,7 +85,7 @@ async function marcar(nome, tem, cat, custom) {
   const eu = (ctx.pessoas[(ctx.usuario().email || "").toLowerCase()] || { inicial: "A" }).inicial;
   const antes = docs.get(id);
   docs.set(id, { ...(antes || {}), nome, cat, tem, ...(custom ? { custom: true } : {}) }); // aparece na hora
-  desenharCategoria();
+  if (!$("v-dcat").hidden) desenharCategoria();
   try {
     await setDoc(doc(ctx.db, "despensa", id), { nome, cat, tem, ...(custom ? { custom: true } : {}), por: eu, em: serverTimestamp() }, { merge: true });
   } catch { ctx.aviso("Não consegui salvar. Confira a internet."); }

@@ -184,11 +184,24 @@
     <header class="hero compacto">
       <div class="topo">
         <button type="button" class="volta" id="r-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <h1>Despensa</h1>
+        <h1>Receitas</h1>
       </div>
-      <p class="nota">Marque o que vocês têm em casa. Sal, água, óleo e açúcar já contam como sempre em casa.</p>
+      <p class="nota" id="r-nota"></p>
     </header>
-    <main class="corpo cartoes" id="r-lista"></main>
+    <main class="corpo">
+      <div class="chips" id="r-abas">
+        <button type="button" class="chip on" data-aba="despensa">Despensa</button>
+        <button type="button" class="chip" data-aba="receitas">Receitas</button>
+        <button type="button" class="chip" data-aba="compras">Compras</button>
+      </div>
+      <div id="r-despensa"><div class="cartoes" id="r-lista"></div></div>
+      <div id="r-rec" hidden></div>
+      <div id="r-compras" hidden>
+        <form id="r-compras-add" class="busca" autocomplete="off"><input id="r-compras-txt" type="text" placeholder="Adicionar item à lista" aria-label="Adicionar item à lista"></form>
+        <p class="nota" id="r-compras-sub"></p>
+        <div class="ings" id="r-compras-lista"></div>
+      </div>
+    </main>
   </div>
 
   <div id="p-ajustes" class="pagina" hidden>
@@ -459,6 +472,23 @@
   </main>
 </section>
 
+
+<section id="v-receita" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="rc-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="rc-nome"></h1>
+    </div>
+    <div class="saldo" role="status"><small id="rc-fonte"></small><strong id="rc-estado"></strong></div>
+  </header>
+  <main class="corpo">
+    <button type="button" class="btn amarelo grande" id="rc-comprar" hidden></button>
+    <h2 class="sec">Ingredientes</h2>
+    <div id="rc-ing"></div>
+    <div id="rc-passos"></div>
+    <a class="btn contorno grande" id="rc-post" target="_blank" rel="noopener noreferrer">Ver o post original</a>
+  </main>
+</section>
 
 <section id="v-dcat" class="tela" hidden>
   <header class="hero compacto">
