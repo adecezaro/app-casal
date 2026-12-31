@@ -158,6 +158,27 @@
     </button>
   </div>
 
+  <div id="p-moto" class="pagina" hidden>
+    <header class="hero compacto">
+      <div class="topo">
+        <button type="button" class="volta" id="pm-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1>Passeios de moto</h1>
+      </div>
+      <div class="saldo" role="status"><small id="pm-sub"></small><strong id="pm-total"></strong></div>
+    </header>
+    <main class="corpo">
+      <button type="button" class="btn amarelo grande" id="pm-sortear">Sortear um passeio</button>
+      <div class="chips" id="pm-abas">
+        <button type="button" class="chip on" data-aba="ir">Para ir</button>
+        <button type="button" class="chip" data-aba="dois">Os dois querem</button>
+        <button type="button" class="chip" data-aba="feitos">Já fomos</button>
+      </div>
+      <div class="chips" id="pm-filtros"></div>
+      <div id="pm-lista"></div>
+      <p class="nota peq" id="pm-rodape"></p>
+    </main>
+  </div>
+
   <div id="p-ajustes" class="pagina" hidden>
     <header class="hero compacto">
       <div class="topo">
@@ -390,6 +411,24 @@
     <div id="d-res"></div>
     <div id="d-disp"></div>
     <p class="nota peq">Dados de filmes e séries: TMDB. Onde assistir: JustWatch. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
+  </main>
+</section>
+
+<!-- Passeios de moto: detalhe -->
+<section id="v-passeio" class="tela" hidden>
+  <header class="hero compacto">
+    <div class="topo">
+      <button type="button" class="volta" id="pd-voltar" aria-label="Voltar"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="pd-nome"></h1>
+    </div>
+  </header>
+  <main class="corpo">
+    <div class="meta-t" id="pd-meta"></div>
+    <p class="sinopse" id="pd-txt"></p>
+    <a class="btn contorno grande" id="pd-rota" target="_blank" rel="noopener noreferrer">Ver rota no Google Maps</a>
+    <div id="pd-quem-bloco"><h2 class="sec">Quem quer ir</h2><div class="quem-t" id="pd-quem"></div></div>
+    <div id="pd-notas-bloco" hidden><h2 class="sec">Notas do passeio</h2><div class="caixa" id="pd-notas"></div></div>
+    <button type="button" class="btn amarelo grande" id="pd-feito">Já fomos aqui</button>
   </main>
 </section>
 

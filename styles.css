@@ -336,3 +336,8 @@ html.teclado #v-nota .corpo { padding-bottom: 90px; }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 #d-disp { margin: 16px 0; }
 #d-disp .tc { justify-content: space-between; }
+
+/* Passeios de moto */
+.tc .capa.pk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: var(--amarelo); color: var(--preto); width: 56px; height: 64px; }
+.tc .capa.pk b { font-size: 20px; line-height: 22px; } .tc .capa.pk i { font-style: normal; font-size: 12px; font-weight: 800; }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 14px 0 6px; }
