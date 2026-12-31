@@ -19,5 +19,17 @@ export const RECEITAS = [
       { n: "Páprica e páprica defumada", q: "a gosto", d: "Páprica", gosto: true }
     ],
     passos: []
+  },
+  {
+    id: "batatonese-bacon", nome: "Batatonese de bacon",
+    fonte: "Pinterest · Cozinha Prática", link: "https://br.pinterest.com/pin/1062708843346993006/",
+    ing: [
+      { n: "Batatas", q: "1,5 kg", d: "Batata" },
+      { n: "Bacon", q: "300 g", d: "Bacon" },
+      { n: "Ovos cozidos", q: "3", d: "Ovos" },
+      { n: "Creme de leite", q: "1 caixinha", d: "Creme de leite" },
+      { n: "Alho", q: "4 dentes", d: "Alho" }
+    ],
+    passos: []
   }
 ];
