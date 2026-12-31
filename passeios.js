@@ -1,7 +1,7 @@
 // Passeios de moto saindo de Florianópolis: catálogo fixo (escrito pelo Eduardo) + marcações do casal na coleção "passeios".
 // Distâncias: km por estrada a partir de Florianópolis, conferidas em sites de rota (ver "fonte" de cada destino na conversa). Regra do casal: até 200 km = bate e volta; acima = bate e fica.
 import { collection, doc, onSnapshot, setDoc, deleteDoc, query } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { fmtT, PAUSA, PARADA_MAX, obrigatorias, trechos, linkPostos, paradasPorTempo, calcularRota } from "./rota.js";
+import { fmtT, PAUSA, PARADA_MAX, obrigatorias, trechos, linkPostos, linkGoogleRota, linkWaze, linkWazeDestino, paradasPorTempo, calcularRota } from "./rota.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -133,10 +133,11 @@ function htmlViagem(d) {
   for (const p of d.paradas || []) {
     const lk = linkPostos(p);
     const leg = p.opc ? "" : `<li class="leg">${fmtT(tr[i++])} de moto</li>`;
-    h += `${leg}<li class="pt ${p.opc ? "opc" : "par"}"><b>${p.opc ? "Parada sugerida" : n > 1 ? `${i}ª parada` : "Parada"} · ${esc(p.nome)}</b><small>km ≈${p.km} · ≈${fmtT(p.min)} desde a saída</small>${p.obs ? `<small>${esc(p.obs)}</small>` : ""}${lk ? `<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener noreferrer">Ver postos perto</a>` : ""}</li>`;
+    h += `${leg}<li class="pt ${p.opc ? "opc" : "par"}"><b>${p.opc ? "Parada sugerida" : n > 1 ? `${i}ª parada` : "Parada"} · ${esc(p.nome)}</b><small>km ≈${p.km} · ≈${fmtT(p.min)} desde a saída</small>${p.obs ? `<small>${esc(p.obs)}</small>` : ""}${lk ? `<a class="lk" href="${esc(lk)}" target="_blank" rel="noopener noreferrer">Ver postos perto</a>` : ""}<a class="lk" href="${esc(linkWaze(p))}" target="_blank" rel="noopener noreferrer">Waze até aqui</a></li>`;
     ant = p.min;
   }
   h += `<li class="leg">${fmtT(tr[i])} de moto${n ? "" : " no total"}</li><li class="pt fim"><b>Chegada</b><small>${esc(d.nome)}${d.custom ? "" : ""} · km ${d.km}</small></li></ol>`;
+  h += `<a class="btn amarelo grande" href="${esc(linkGoogleRota(d))}" target="_blank" rel="noopener noreferrer">Seguir no Google Maps</a><a class="btn contorno grande" href="${esc(linkWazeDestino(d))}" target="_blank" rel="noopener noreferrer">Seguir no Waze${d.circuito ? " (até a 1ª parada)" : ""}</a><p class="nota peq">O Waze aceita um destino por vez: vá de parada em parada, tocando no próximo link a cada trecho. O Google Maps leva a rota inteira de uma vez.</p>`;
   if (!n) h += `<p class="nota peq">O trecho todo tem menos de 2 h: não precisa de parada obrigatória. Pare quando o corpo pedir.</p>`;
   h += `<p class="nota peq">${d.custom ? "Tempo e paradas calculados pela rota e podem variar. " : "Km e tempos aproximados (estimativa pela rota). "}Para os postos de verdade, toque em "Ver postos perto".</p></div>`;
   return h;

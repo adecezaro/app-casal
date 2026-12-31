@@ -71,3 +71,25 @@ export async function calcularRota(texto) {
   }
   return { km, min, paradas };
 }
+
+/* ---------- seguir a rota no Google Maps e no Waze ---------- */
+// O Google Maps aceita paradas no meio do caminho (até 9). O Waze aceita um destino por vez.
+const FLORIPA = "Florianópolis, SC";
+const lugarParada = (p) => p.lat != null && p.lon != null ? `${p.lat},${p.lon}` : (p.busca || `${p.nome}, SC`);
+export const paradasCircuito = ["Alfredo Wagner, SC", "Urubici, SC", "Bom Jardim da Serra, SC", "Tubarão, SC"];
+
+// Rota completa, sem origem: o Maps parte da posição atual do celular.
+export function linkGoogleRota(d) {
+  const destino = d.circuito ? FLORIPA : d.dest;
+  const pts = d.circuito ? paradasCircuito : obrigatorias(d).map(lugarParada);
+  const wp = pts.slice(0, 9);
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}${wp.length ? `&waypoints=${encodeURIComponent(wp.join("|"))}` : ""}&travelmode=driving`;
+}
+// Waze: um destino só. Com lat/lon usa ll=; senão procura pelo texto.
+export const linkWaze = (alvo) => {
+  if (alvo && alvo.lat != null && alvo.lon != null) return `https://waze.com/ul?ll=${alvo.lat},${alvo.lon}&navigate=yes`;
+  const texto = typeof alvo === "string" ? alvo : (alvo.busca || `${alvo.nome}, SC`);
+  return `https://waze.com/ul?q=${encodeURIComponent(texto)}&navigate=yes`;
+};
+// Destino final no Waze (circuito: a 1ª parada).
+export const linkWazeDestino = (d) => linkWaze(d.circuito ? (obrigatorias(d)[0] || d.dest) : d.dest);
