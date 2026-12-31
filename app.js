@@ -12,7 +12,7 @@ import { iniciarDescobrir, pararDescobrir, ligarTelasDescobrir, dadosDescobrir }
 import { iniciarSeries, pararSeries, ligarTelasSeries, desenharSeries, dadosSeries } from "./series.js";
 import { iniciarContas, pararContas, ligarTelaContas, desenharContas, dadosContas } from "./contas.js";
 
-const VERSAO_APP = "2.7";
+const VERSAO_APP = "2.8";
 const $ = (id) => document.getElementById(id);
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
@@ -261,24 +261,47 @@ $("pm-voltar").addEventListener("click", () => ir("inicio"));
 
 /* ---------- Botão "voltar" do celular ----------
    Cada tela já tem seu botão voltar no topo. O voltar do celular aperta esse mesmo botão,
-   então os dois fazem exatamente a mesma coisa. Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
+   então os dois fazem exatamente a mesma coisa.
+   O Chrome ignora entradas de histórico criadas sem toque do usuário. Por isso o app mantém uma entrada de histórico
+   para cada nível de tela (Início, função, tela aberta), criadas só depois de um toque, e acerta a quantidade a cada mudança de tela.
+   Na tela Início, o primeiro voltar avisa e o segundo sai do app. */
 const VOLTAR_DA_TELA = { nota: "e-voltar", gasto: "g-voltar", conta: "q-voltar", contaform: "z-voltar", meta: "m-voltar", metaform: "f-voltar", mov: "v-voltar", acerto: "a-voltar", sbusca: "b-voltar", stitulo: "st-voltar", ssorteio: "ss-voltar", descobrir: "d-voltar", passeio: "pd-voltar" };
 const VOLTAR_DA_PAGINA = { notas: "n-voltar", contas: "c-voltar", series: "s-voltar", moto: "pm-voltar", ajustes: "j-voltar" };
+const TELAS_FUNDAS = ["contaform", "metaform", "mov"]; // abrem de dentro de outra tela
 function botaoVoltarAtual() {
   for (const [t, b] of Object.entries(VOLTAR_DA_TELA)) if (!$("v-" + t).hidden) return $(b);
   if ($("v-app").hidden) return null; // carregando, login, trava: não mexe
   for (const [p, b] of Object.entries(VOLTAR_DA_PAGINA)) if (!$("p-" + p).hidden) return $(b);
   return null; // Início
 }
-let podeSair = false;
-try { history.replaceState({ fumigas: 0 }, ""); history.pushState({ fumigas: 1 }, ""); } catch {}
+// 0 = fora do app (login, trava); 1 = Início; 2 = uma função; 3 = tela aberta; 4 = tela dentro de tela
+function nivelAtual() {
+  for (const t of Object.keys(VOLTAR_DA_TELA)) if (!$("v-" + t).hidden) return TELAS_FUNDAS.includes(t) ? 4 : 3;
+  if ($("v-app").hidden) return 0;
+  return botaoVoltarAtual() ? 2 : 1;
+}
+let empilhadas = 0, silencio = false, podeSair = false, tocou = false, agendado = 0;
+function acertarHistorico() {
+  agendado = 0;
+  if (!tocou && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return; // sem toque ainda: o Chrome ignoraria
+  const n = nivelAtual();
+  try {
+    if (n > empilhadas) { for (let i = empilhadas; i < n; i++) history.pushState({ fumigas: i + 1 }, ""); empilhadas = n; }
+    else if (n < empilhadas) { const k = empilhadas - n; empilhadas = n; silencio = true; setTimeout(() => (silencio = false), 600); history.go(-k); }
+  } catch { /* sem histórico: o voltar do topo continua funcionando */ }
+}
+const agendar = () => { if (!agendado) agendado = setTimeout(acertarHistorico, 0); };
+["click", "pointerup", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, () => { tocou = true; agendar(); }, true));
+new MutationObserver((lista) => { if (lista.some((m) => /^[vp]-/.test(m.target.id || ""))) agendar(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["hidden"] }); // só mudanças de tela
 window.addEventListener("popstate", () => {
+  if (silencio) { silencio = false; return; } // foi o próprio app acertando o histórico
+  empilhadas = Math.max(0, empilhadas - 1);
   const b = botaoVoltarAtual();
-  if (b) { history.pushState({ fumigas: 1 }, ""); b.click(); return; }
-  if ($("v-app").hidden) { history.pushState({ fumigas: 1 }, ""); return; }
-  if (podeSair) { history.back(); return; } // segundo voltar seguido no Início: sai do app
+  if (b) { b.click(); agendar(); return; }
+  if ($("v-app").hidden) return;
+  if (podeSair) return; // segundo voltar seguido no Início: o celular fecha o app
   podeSair = true; setTimeout(() => (podeSair = false), 2500);
-  history.pushState({ fumigas: 1 }, ""); aviso("Toque em voltar de novo para sair.");
+  aviso("Toque em voltar de novo para sair.");
 });
 $("b-copia").addEventListener("click", () => baixarCopia({ ...dadosContas(), ...dadosCofrinhos(), ...dadosSeries(), ...dadosDescobrir(), ...dadosPasseios() }));
 ligarTelaContas();
