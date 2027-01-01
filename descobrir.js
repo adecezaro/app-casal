@@ -8,12 +8,16 @@ const $ = (id) => document.getElementById(id);
 const esc = S.esc;
 // chave do chip -> id do gênero no TMDB (filme / série). Sem id = esse tipo não tem o gênero.
 const GENEROS = [
-  { k: "acao", n: "Ação", movie: 28, tv: 10759 }, { k: "animacao", n: "Animação", movie: 16, tv: 16 },
-  { k: "comedia", n: "Comédia", movie: 35, tv: 35 }, { k: "crime", n: "Crime", movie: 80, tv: 80 },
-  { k: "doc", n: "Documentário", movie: 99, tv: 99 }, { k: "drama", n: "Drama", movie: 18, tv: 18 },
-  { k: "familia", n: "Família", movie: 10751, tv: 10751 }, { k: "ficcao", n: "Ficção científica", movie: 878, tv: 10765 },
+  { k: "acao", n: "Ação", movie: 28, tv: 10759 }, { k: "aventura", n: "Aventura", movie: 12, tv: 10759 },
+  { k: "animacao", n: "Animação", movie: 16, tv: 16 }, { k: "comedia", n: "Comédia", movie: 35, tv: 35 },
+  { k: "crime", n: "Crime", movie: 80, tv: 80 }, { k: "doc", n: "Documentário", movie: 99, tv: 99 },
+  { k: "drama", n: "Drama", movie: 18, tv: 18 }, { k: "familia", n: "Família", movie: 10751, tv: 10751 },
+  { k: "fantasia", n: "Fantasia", movie: 14, tv: 10765 }, { k: "ficcao", n: "Ficção científica", movie: 878, tv: 10765 },
+  { k: "guerra", n: "Guerra", movie: 10752, tv: 10768 }, { k: "historia", n: "História", movie: 36, tv: 0 },
+  { k: "misterio", n: "Mistério", movie: 9648, tv: 9648 }, { k: "musica", n: "Música", movie: 10402, tv: 0 },
   { k: "romance", n: "Romance", movie: 10749, tv: 0 }, { k: "suspense", n: "Suspense", movie: 53, tv: 9648 },
-  { k: "terror", n: "Terror", movie: 27, tv: 0 }
+  { k: "terror", n: "Terror", movie: 27, tv: 0 }, { k: "faroeste", n: "Faroeste", movie: 37, tv: 37 },
+  { k: "reality", n: "Reality show", movie: 0, tv: 10764 }
 ];
 const PROV = { netflix: 8, prime: 119, disney: 337 };
 const ANOS = [["", "Qualquer época"], ["2000", "Desde 2000"], ["2015", "Desde 2015"], ["2022", "Desde 2022"]];
