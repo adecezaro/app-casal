@@ -171,15 +171,22 @@ export async function acharLugar(nome, endereco) {
 const TEM_ESTADO = /\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b|santa catarina|rio grande do sul|paran[áa]|s[ãa]o paulo|minas gerais|uruguai/i;
 export async function acharTexto(texto) {
   const partes = String(texto || "").split(",").map((s) => s.trim()).filter(Boolean);
+  let primeira = true;
   for (let i = 0; i < Math.min(partes.length, 4); i++) {
     const sub = partes.slice(i).join(", ");
     if (sub.length <= 2) break; // sobrou só o estado: não serve
-    const extra = TEM_ESTADO.test(sub) ? "" : SC_BOX;
-    try {
-      if (i) await pausa(1100);
-      const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR${extra}&q=${encodeURIComponent(sub)}`, 9000);
-      if (g.length) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso: i === 0, rotulo: String(g[0].display_name || "").slice(0, 120) };
-    } catch { /* tenta o próximo */ }
+    // Sem estado no texto: primeiro dentro de SC (onde a maioria dos passeios fica); se não achar, no Brasil todo.
+    // Assim "Hotel X, Curitiba" acha Curitiba em vez de uma rua ou loteamento "Curitiba" de SC.
+    const buscas = TEM_ESTADO.test(sub) ? [""] : [SC_BOX, ""];
+    for (const extra of buscas) {
+      try {
+        if (!primeira) await pausa(1100);
+        primeira = false;
+        const g = await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR${extra}&q=${encodeURIComponent(sub)}`, 9000);
+        // Quando sobrou só a cidade (depois de tirar o nome do lugar), aceita só cidade/bairro, não rua nem loteamento.
+        if (g.length && (i === 0 || Number(g[0].place_rank || 30) <= 20)) return { lat: Number(Number(g[0].lat).toFixed(5)), lon: Number(Number(g[0].lon).toFixed(5)), preciso: i === 0, rotulo: String(g[0].display_name || "").slice(0, 120) };
+      } catch { /* tenta a próxima */ }
+    }
   }
   throw new Error("nao-achei");
 }
